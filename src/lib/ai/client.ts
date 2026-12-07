@@ -1,7 +1,7 @@
 "use client";
 
 import type { z } from "zod";
-import { selectRelevantContext, keywordSimilarity } from "../retrieval";
+import { selectRelevantContext, keywordSimilarity, splitSlides } from "../retrieval";
 import type {
   AISettings,
   Block,
@@ -16,10 +16,13 @@ import type {
   Subject,
   Material,
 } from "../types";
-import { nowIso, uid } from "../utils";
+import { MATERIAL_KIND_LABEL } from "../types";
+import { nowIso, truncate, uid } from "../utils";
 import { extractJson } from "./json";
 import {
   diagramRepairPrompt,
+  DIGEST_SYSTEM,
+  digestPrompt,
   diagramVariantPrompt,
   gradePrompt,
   JSON_RULES,
@@ -124,14 +127,112 @@ function toDiagram(d: { title: string; mermaid: string; caption: string }, varia
   return { id: uid("dg"), title: d.title || "Diagramma", mermaid: cleanMermaid(d.mermaid), caption: d.caption, variant, createdAt: nowIso() };
 }
 
+// ---------- Lettura slide per slide (map) ----------
+
+/** Raggruppa le slide (o pezzi di testo) in lotti che stanno nel budget di una richiesta. */
+function batchForDigest(text: string, batchChars: number): { batches: string[]; hasSlides: boolean } {
+  const slides = splitSlides(text);
+  const units = slides.length ? slides : text.split(/\n{2,}/);
+  const batches: string[] = [];
+  let current = "";
+  for (const u of units) {
+    const piece = u.length > batchChars ? u.slice(0, batchChars) : u;
+    if (current && current.length + piece.length + 2 > batchChars) {
+      batches.push(current);
+      current = piece;
+    } else {
+      current = current ? `${current}\n\n${piece}` : piece;
+    }
+  }
+  if (current) batches.push(current);
+  return { batches, hasSlides: slides.length > 0 };
+}
+
+/**
+ * Fa leggere all'AI un materiale intero, a lotti di slide, e ne ottiene una
+ * sintesi "Slide N: ..." per ogni slide. Serve quando il materiale non entra
+ * tutto in un singolo prompt: così nessuna slide viene scartata.
+ */
+export async function digestMaterial(
+  settings: AISettings,
+  material: Material,
+  onProgress?: (message: string) => void,
+): Promise<string> {
+  const batchChars = Math.min(60_000, Math.max(4_000, Math.floor(settings.maxContextChars * 0.8)));
+  const { batches, hasSlides } = batchForDigest(material.text, batchChars);
+  const out: string[] = [];
+  for (let i = 0; i < batches.length; i++) {
+    const first = batches[i].match(/\[Slide (\d+)/)?.[1];
+    const last = [...batches[i].matchAll(/\[Slide (\d+)/g)].pop()?.[1];
+    onProgress?.(
+      `Leggo "${material.name}"${first ? `: slide ${first}–${last}${material.pages ? ` di ${material.pages}` : ""}` : `: parte ${i + 1} di ${batches.length}`}…`,
+    );
+    const text = await callAI(settings, [
+      { role: "system", content: DIGEST_SYSTEM },
+      {
+        role: "user",
+        content: digestPrompt({
+          materialName: material.name,
+          kindLabel: MATERIAL_KIND_LABEL[material.kind],
+          part: i + 1,
+          parts: batches.length,
+          text: batches[i],
+          hasSlides,
+        }),
+      },
+    ]);
+    out.push(text.trim());
+  }
+  return out.join("\n");
+}
+
 // ---------- Piano di studio ----------
+
+/**
+ * Prepara il contesto per il piano. Se tutti i materiali stanno nel budget li
+ * passa interi; altrimenti fa leggere all'AI ogni materiale lungo slide per
+ * slide (map) e costruisce il piano sulle sintesi (reduce).
+ * Restituisce anche le sintesi nuove, da salvare sul materiale.
+ */
+async function buildPlanContext(
+  settings: AISettings,
+  materials: Material[],
+  onProgress?: (message: string) => void,
+): Promise<{ context: string; digests: Record<string, string> }> {
+  const budget = settings.maxContextChars;
+  const total = materials.reduce((n, m) => n + m.text.length, 0);
+  if (total <= budget) {
+    return { context: selectRelevantContext(materials, "", budget), digests: {} };
+  }
+  const digests: Record<string, string> = {};
+  const sections: string[] = [];
+  for (const m of materials) {
+    let body = m.text;
+    if (m.text.length > 3_000) {
+      const digest = m.digest ?? (await digestMaterial(settings, m, onProgress));
+      if (!m.digest) digests[m.id] = digest;
+      body = digest;
+    }
+    sections.push(`--- [${m.name} · ${MATERIAL_KIND_LABEL[m.kind]}${m.text.length > 3_000 ? " · sintesi slide per slide" : ""}] ---\n${body}`);
+  }
+  // Se anche le sintesi superano il budget, ogni materiale viene ridotto in proporzione
+  let context = sections.join("\n\n");
+  if (context.length > budget) {
+    const share = Math.floor(budget / sections.length);
+    context = sections.map((s) => truncate(s, share)).join("\n\n");
+  }
+  return { context, digests };
+}
 
 export async function generatePlan(
   settings: AISettings,
   input: { name: string; description: string; mode: StudyMode; examDate?: string; materials: Material[] },
-): Promise<PlanResult> {
-  const context = selectRelevantContext(input.materials, "", settings.maxContextChars);
-  return callJson(settings, tutorSystem(input.mode), planPrompt({ ...input, context }), PlanSchema);
+  onProgress?: (message: string) => void,
+): Promise<{ plan: PlanResult; digests: Record<string, string> }> {
+  const { context, digests } = await buildPlanContext(settings, input.materials, onProgress);
+  onProgress?.("Costruisco il piano di studio…");
+  const plan = await callJson(settings, tutorSystem(input.mode), planPrompt({ ...input, context }), PlanSchema);
+  return { plan, digests };
 }
 
 // ---------- Lezione ----------

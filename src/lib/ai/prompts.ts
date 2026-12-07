@@ -27,6 +27,34 @@ ${MODE_STYLE[mode]}
 ${JSON_RULES}`;
 }
 
+// ---------- Lettura dei materiali slide per slide ----------
+
+export const DIGEST_SYSTEM = `Sei un tutor universitario esperto di Informatica. Leggi materiale didattico (slide, dispense,
+testi d'esame) e ne estrai i contenuti in modo fedele e compatto. Rispondi in testo semplice, in italiano.`;
+
+export function digestPrompt(input: {
+  materialName: string;
+  kindLabel: string;
+  part: number;
+  parts: number;
+  text: string;
+  hasSlides: boolean;
+}): string {
+  const unit = input.hasSlides ? "slide" : "sezione";
+  return `Materiale: "${input.materialName}" (${input.kindLabel}) — parte ${input.part} di ${input.parts}.
+Alcune slide sono marcate "OCR": il loro testo è stato letto da un'immagine e può contenere errori di riconoscimento;
+correggili in base al contesto senza inventare contenuti.
+
+Per OGNI ${unit} scrivi UNA riga nel formato:
+${input.hasSlides ? "Slide N: argomento — concetti, definizioni, formule, algoritmi o esempi chiave" : "Sezione: argomento — concetti, definizioni, formule, algoritmi o esempi chiave"}
+- massimo ~40 parole per riga, niente frasi introduttive o conclusive;
+- salta le ${unit} vuote, di solo titolo, indice, ringraziamenti o bibliografia;
+- se è un testo d'esame riporta ogni domanda/esercizio in forma sintetica (è l'informazione più preziosa).
+
+TESTO:
+${input.text}`;
+}
+
 // ---------- Piano di studio ----------
 
 export function planPrompt(input: {

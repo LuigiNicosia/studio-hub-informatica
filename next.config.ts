@@ -1,8 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // unpdf usa pdf.js: lo lasciamo fuori dal bundle server
-  serverExternalPackages: ["unpdf"],
+  // pdf.js (unpdf), il canvas nativo e tesseract.js (che avvia worker con file propri)
+  // vanno caricati da node_modules così come sono, fuori dal bundle server
+  serverExternalPackages: ["unpdf", "@napi-rs/canvas", "tesseract.js"],
 };
 
 export default nextConfig;

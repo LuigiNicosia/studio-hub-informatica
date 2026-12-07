@@ -28,7 +28,43 @@ interface Chunk {
   index: number;
 }
 
+const SLIDE_MARKER = /(?=^\[Slide \d+[^\]\n]*\]$)/m;
+
+/** Divide il testo in slide usando le intestazioni "[Slide N]" (se presenti). */
+export function splitSlides(text: string): string[] {
+  if (!/^\[Slide \d+/m.test(text)) return [];
+  return text
+    .split(SLIDE_MARKER)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
 function chunkText(text: string, size = 1400, overlap = 200): string[] {
+  // Materiali a slide: si raggruppano slide consecutive senza mai spezzarne una,
+  // così ogni pezzo passato all'AI contiene slide intere con il loro numero.
+  const slides = splitSlides(text);
+  if (slides.length) {
+    const out: string[] = [];
+    let current = "";
+    for (const slide of slides) {
+      if (slide.length > size * 2) {
+        if (current) out.push(current);
+        current = "";
+        out.push(...chunkPlain(slide, size, overlap));
+      } else if (current && current.length + slide.length > size) {
+        out.push(current);
+        current = slide;
+      } else {
+        current = current ? `${current}\n\n${slide}` : slide;
+      }
+    }
+    if (current) out.push(current);
+    return out;
+  }
+  return chunkPlain(text, size, overlap);
+}
+
+function chunkPlain(text: string, size: number, overlap: number): string[] {
   const out: string[] = [];
   let i = 0;
   while (i < text.length) {

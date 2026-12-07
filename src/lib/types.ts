@@ -7,12 +7,22 @@ export type LessonStatus = "todo" | "in-progress" | "done";
 export type Priority = "high" | "medium" | "low";
 export type MaterialKind = "material" | "past-exam" | "syllabus" | "notes";
 
+/** auto = OCR solo sulle slide con poco testo o fatte di immagini; always = su tutte; off = mai */
+export type OcrMode = "auto" | "always" | "off";
+
 export interface Material {
   id: string;
   name: string;
   kind: MaterialKind;
+  /** Testo estratto; per PDF e immagini è diviso in blocchi "[Slide N]" */
   text: string;
   addedAt: string;
+  /** Numero di pagine/slide (solo PDF e immagini) */
+  pages?: number;
+  /** Slide il cui testo è stato letto (anche) con l'OCR */
+  ocrPages?: number[];
+  /** Sintesi slide per slide prodotta dall'AI (riusata per i piani di materiali lunghi) */
+  digest?: string;
 }
 
 export interface Diagram {

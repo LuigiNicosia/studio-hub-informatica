@@ -3,7 +3,8 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
-import { BookOpen, Code2, FileText, GraduationCap, ListTree, Plus, Sparkles, Telescope, Trash2, Upload, X } from "lucide-react";
+import { BookOpen, Code2, FileText, GraduationCap, ListTree, Plus, ScanText, Sparkles, Telescope, Trash2, Upload, X } from "lucide-react";
+import { extractFiles } from "@/lib/extractClient";
 import { useStore } from "@/lib/store";
 import { generatePlan } from "@/lib/ai/client";
 import {
@@ -11,6 +12,7 @@ import {
   type LessonKind,
   type Material,
   type MaterialKind,
+  type OcrMode,
   type Priority,
   type StudyMode,
   type Subject,
@@ -83,6 +85,10 @@ export default function NewSubjectPage() {
   const [pasteKind, setPasteKind] = useState<MaterialKind>("past-exam");
   const [uploading, setUploading] = useState(false);
   const [uploadErrors, setUploadErrors] = useState<string[]>([]);
+  const [uploadStatus, setUploadStatus] = useState<string | null>(null);
+  const [ocrMode, setOcrMode] = useState<OcrMode>("auto");
+  const [genStatus, setGenStatus] = useState<string | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const [plan, setPlan] = useState<DraftBlock[] | null>(null);
@@ -96,14 +102,17 @@ export default function NewSubjectPage() {
     if (!files?.length) return;
     setUploading(true);
     setUploadErrors([]);
+    setUploadStatus("Preparazione…");
     try {
-      const form = new FormData();
-      Array.from(files).forEach((f) => form.append("files", f));
-      const res = await fetch("/api/extract", { method: "POST", body: form });
-      const data = (await res.json()) as { files?: { name: string; text: string; error?: string }[]; error?: string };
-      if (!res.ok || !data.files) throw new Error(data.error ?? `HTTP ${res.status}`);
-      const ok = data.files.filter((f) => !f.error);
-      setUploadErrors(data.files.filter((f) => f.error).map((f) => `${f.name}: ${f.error}`));
+      const results = await extractFiles(Array.from(files), ocrMode, (p) =>
+        setUploadStatus(
+          p.ocr
+            ? `${p.file}: OCR slide ${p.page}/${p.total}${p.page === 0 ? " (al primo uso scarico i dati della lingua italiana…)" : ""}`
+            : `${p.file}: lettura testo completata`,
+        ),
+      );
+      const ok = results.filter((f) => !f.error);
+      setUploadErrors(results.filter((f) => f.error).map((f) => `${f.name}: ${f.error}`));
       setMaterials((m) => [
         ...m,
         ...ok.map((f) => ({
@@ -111,6 +120,8 @@ export default function NewSubjectPage() {
           name: f.name,
           kind: (/esam|exam|prova|compito|appello/i.test(f.name) ? "past-exam" : /programma|syllabus/i.test(f.name) ? "syllabus" : "material") as MaterialKind,
           text: f.text,
+          pages: f.pages,
+          ocrPages: f.ocrPages,
           addedAt: nowIso(),
         })),
       ]);
@@ -118,6 +129,7 @@ export default function NewSubjectPage() {
       setUploadErrors([(err as Error).message]);
     } finally {
       setUploading(false);
+      setUploadStatus(null);
       if (fileRef.current) fileRef.current.value = "";
     }
   }
@@ -139,7 +151,15 @@ export default function NewSubjectPage() {
     setGenerating(true);
     setError(null);
     try {
-      const r = await generatePlan(settings, { name, description, mode, examDate: examDate || undefined, materials });
+      const { plan: r, digests } = await generatePlan(
+        settings,
+        { name, description, mode, examDate: examDate || undefined, materials },
+        setGenStatus,
+      );
+      // Le sintesi slide per slide restano sul materiale: rigenerare il piano non le ricalcola
+      if (Object.keys(digests).length) {
+        setMaterials((list) => list.map((m) => (digests[m.id] ? { ...m, digest: digests[m.id] } : m)));
+      }
       setAnalysis(r.analysis ? { summary: r.analysis.summary, priorities: r.analysis.priorities } : null);
       setPlan(
         r.blocks.map((b) => ({
@@ -153,6 +173,7 @@ export default function NewSubjectPage() {
       setError((err as Error).message);
     } finally {
       setGenerating(false);
+      setGenStatus(null);
     }
   }
 
@@ -251,15 +272,37 @@ export default function NewSubjectPage() {
         <div>
           <h2 className="font-semibold">Materiali (opzionali)</h2>
           <p className="text-sm text-zinc-400">
-            PDF, Markdown o TXT: dispense, appunti, programma del corso e soprattutto testi d&apos;esame passati.
+            Slide e dispense in PDF, foto o screenshot di appunti, Markdown o TXT: programma del corso e soprattutto testi
+            d&apos;esame passati. Le slide vengono lette una per una; quelle scansionate o fatte di immagini passano dall&apos;OCR.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <input ref={fileRef} type="file" multiple accept=".pdf,.md,.markdown,.txt" className="hidden" onChange={(e) => void uploadFiles(e.target.files)} />
+        <div className="flex flex-wrap items-center gap-3">
+          <input
+            ref={fileRef}
+            type="file"
+            multiple
+            accept=".pdf,.md,.markdown,.txt,.png,.jpg,.jpeg,.webp"
+            className="hidden"
+            onChange={(e) => void uploadFiles(e.target.files)}
+          />
           <Button variant="secondary" loading={uploading} onClick={() => fileRef.current?.click()}>
             <Upload className="h-4 w-4" /> Carica file
           </Button>
+          <label className="flex items-center gap-2 text-sm text-zinc-400">
+            <ScanText className="h-4 w-4" /> OCR
+            <select
+              value={ocrMode}
+              disabled={uploading}
+              onChange={(e) => setOcrMode(e.target.value as OcrMode)}
+              className="rounded-md border border-zinc-700 bg-zinc-900 px-2 py-1 text-xs"
+            >
+              <option value="auto">Automatico: slide senza testo o fatte di immagini (consigliato)</option>
+              <option value="always">Tutte le slide: legge anche il testo dentro schemi e figure (più lento)</option>
+              <option value="off">Disattivato: solo il testo del PDF</option>
+            </select>
+          </label>
         </div>
+        {uploadStatus && <p className="text-sm text-indigo-300">{uploadStatus}</p>}
         {uploadErrors.map((e, i) => (
           <ErrorBox key={i}>{e}</ErrorBox>
         ))}
@@ -267,10 +310,22 @@ export default function NewSubjectPage() {
         {materials.length > 0 && (
           <ul className="space-y-2">
             {materials.map((m) => (
-              <li key={m.id} className="flex items-center gap-3 rounded-lg border border-zinc-800 px-3 py-2 text-sm">
+              <li key={m.id} className="rounded-lg border border-zinc-800 px-3 py-2 text-sm">
+                <div className="flex items-center gap-3">
                 <FileText className="h-4 w-4 shrink-0 text-zinc-500" />
                 <span className="min-w-0 flex-1 truncate">{m.name}</span>
-                <span className="text-xs text-zinc-500">{Math.round(m.text.length / 1000)}k caratteri</span>
+                <span className="text-xs text-zinc-500">
+                  {m.pages ? `${m.pages} slide` : `${Math.max(1, Math.round(m.text.length / 1000))}k caratteri`}
+                  {m.ocrPages?.length ? ` · ${m.ocrPages.length} lette con OCR` : ""}
+                  {m.digest ? " · sintesi AI pronta" : ""}
+                </span>
+                <button
+                  className="text-xs text-indigo-300 hover:underline"
+                  onClick={() => setPreview((p) => (p === m.id ? null : m.id))}
+                  title="Vedi il testo estratto"
+                >
+                  {preview === m.id ? "chiudi" : "anteprima"}
+                </button>
                 <select
                   value={m.kind}
                   onChange={(e) => setMaterials((list) => list.map((x) => (x.id === m.id ? { ...x, kind: e.target.value as MaterialKind } : x)))}
@@ -285,6 +340,12 @@ export default function NewSubjectPage() {
                 <button onClick={() => setMaterials((list) => list.filter((x) => x.id !== m.id))} className="text-zinc-500 hover:text-red-400">
                   <X className="h-4 w-4" />
                 </button>
+                </div>
+                {preview === m.id && (
+                  <pre className="mt-2 max-h-72 overflow-y-auto whitespace-pre-wrap rounded-md bg-zinc-950 p-3 font-mono text-xs text-zinc-300">
+                    {m.text}
+                  </pre>
+                )}
               </li>
             ))}
           </ul>
@@ -321,6 +382,13 @@ export default function NewSubjectPage() {
             <ListTree className="h-4 w-4" /> Crea piano manualmente
           </Button>
         </div>
+        {generating && genStatus && <p className="text-sm text-indigo-300">{genStatus}</p>}
+        {!generating && materials.reduce((n, m) => n + m.text.length, 0) > settings.maxContextChars && (
+          <p className="text-xs text-zinc-500">
+            I materiali superano il limite di un singolo prompt ({Math.round(settings.maxContextChars / 1000)}k caratteri): l&apos;AI li leggerà
+            a gruppi di slide, ne farà una sintesi slide per slide e costruirà il piano su quella. Richiede qualche richiesta in più.
+          </p>
+        )}
         {error && <ErrorBox>{error}</ErrorBox>}
 
         {manualOpen && (

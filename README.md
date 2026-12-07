@@ -52,7 +52,7 @@ Browser (React client components)                     Server Next.js (Route Hand
 │                                      │              │  ├─ claude-code: `claude -p`     │
 │ lib/store.ts   (Zustand, autosave)   │  /api/ai/    │  ├─ anthropic: /v1/messages      │
 │ lib/ai/client.ts (task AI di alto    │   status     │  └─ off: errore "disabled"       │
-│   livello + validazione zod)         │  /api/extract│ unpdf: PDF/MD/TXT → testo        │
+│   livello + validazione zod)         │  /api/extract│ PDF/immagini → slide (+ OCR)     │
 └──────────────────────────────────────┘              └──────────────────────────────────┘
 ```
 
@@ -64,8 +64,17 @@ Browser (React client components)                     Server Next.js (Route Hand
 - **Output strutturato robusto** (`src/lib/ai/json.ts`, `schemas.ts`): i modelli locali spesso producono JSON "sporco".
   Il parser estrae il JSON (blocchi ```json, testo extra, `<think>`, virgole finali, a capo nelle stringhe), gli schemi
   zod normalizzano i valori anomali e, se serve, viene fatta una richiesta automatica di "riparazione".
-- **Contesto dai materiali** (`src/lib/retrieval.ts`): chunking + punteggio per parole chiave, con un peso maggiore per
-  esami passati e programma; il budget di caratteri si regola nelle Impostazioni (utile per modelli a contesto corto).
+- **Lettura delle slide con OCR** (`src/lib/server/pdf.ts`): ogni PDF viene letto slide per slide. Il testo del PDF
+  si usa sempre; le slide con poco testo o coperte da immagini (scansioni, schemi incollati come figura) vengono rese
+  come immagine e lette con **tesseract.js** (italiano + inglese, tutto in locale), aggiungendo solo le righe nuove.
+  Si possono caricare anche foto/screenshot di appunti. L'OCR si sceglie al caricamento: automatico, su tutte le slide
+  o disattivato. Al primo uso vengono scaricati una volta i dati delle lingue (serve internet), poi restano in
+  `data/.ocr-cache`.
+- **Ogni slide arriva all'AI**: il testo è diviso in blocchi `[Slide N]`. Se i materiali superano il budget di un
+  prompt, l'AI li legge a gruppi di slide e ne fa una sintesi "Slide N: …" (salvata sul materiale); il piano viene
+  costruito su queste sintesi, così nessuna slide viene scartata.
+- **Contesto dai materiali** (`src/lib/retrieval.ts`): pezzi composti da slide intere + punteggio per parole chiave,
+  con un peso maggiore per esami passati e programma; il budget di caratteri si regola nelle Impostazioni.
 - **Prompt** (`src/lib/ai/prompts.ts`): stile diverso per modalità Esame (conciso, rigoroso, focalizzato sulle priorità)
   e Conoscenza (progressivo); regole Mermaid pensate per modelli piccoli.
 - **Mini-IDE** (`src/components/CodeEditor.tsx`): CodeMirror 6 con evidenziazione per severità delle righe/funzioni
@@ -102,4 +111,5 @@ data/db.json                          creato al primo avvio (escluso da git)
 
 - La API key Anthropic inserita dall'interfaccia è salvata in chiaro in `data/db.json` sul tuo PC (non viene inclusa
   negli export). Se preferisci, usa `.env.local`.
-- I PDF scansionati (solo immagini) non contengono testo estraibile: servirebbe un OCR prima del caricamento.
+- L'OCR legge bene il testo stampato di slide e scansioni; le etichette piccole dentro schemi e diagrammi e la scrittura
+  a mano possono non essere riconosciute.
