@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { Loader2 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import Sidebar from "./Sidebar";
+import StudyTimer from "./StudyTimer";
 import { Button, ErrorBox } from "./ui";
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
@@ -46,6 +47,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     <div className="flex h-screen overflow-hidden">
       <Sidebar />
       <main className="min-w-0 flex-1 overflow-y-auto">{children}</main>
+      <StudyTimer />
     </div>
   );
 }

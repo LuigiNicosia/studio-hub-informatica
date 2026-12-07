@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
-import { CheckCircle2, Cloud, Download, HardDrive, PlugZap, PowerOff, Sparkles, Upload, XCircle } from "lucide-react";
+import { CheckCircle2, Cloud, Download, HardDrive, PlugZap, PowerOff, Sparkles, Timer, Upload, XCircle } from "lucide-react";
+import { WEEKDAY_NAMES } from "@/lib/dates";
 import { useStore, type AIStatusState } from "@/lib/store";
 import { callAI } from "@/lib/ai/client";
 import type { AIProvider, AISettings, Database } from "@/lib/types";
@@ -29,6 +30,8 @@ export default function SettingsPage() {
   const refreshAIStatus = useStore((s) => s.refreshAIStatus);
   const replaceAll = useStore((s) => s.replaceAll);
   const subjects = useStore((s) => s.subjects);
+  const prefs = useStore((s) => s.prefs);
+  const updatePrefs = useStore((s) => s.updatePrefs);
 
   const [form, setForm] = useState<AISettings>(settings);
   const [test, setTest] = useState<AIStatusState | null>(null);
@@ -70,7 +73,7 @@ export default function SettingsPage() {
   }
 
   function exportData() {
-    const db: Database = { version: 1, subjects, settings: { ...settings, anthropicApiKey: "" } };
+    const db: Database = { version: 1, subjects, settings: { ...settings, anthropicApiKey: "" }, prefs };
     const blob = new Blob([JSON.stringify(db, null, 2)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -85,7 +88,11 @@ export default function SettingsPage() {
       const db = JSON.parse(await file.text()) as Database;
       if (!Array.isArray(db.subjects)) throw new Error("file non valido: manca l'elenco delle materie");
       if (!confirm(`Importare ${db.subjects.length} materie? I dati attuali verranno sostituiti.`)) return;
-      replaceAll({ subjects: db.subjects, settings: { ...settings, ...(db.settings ?? {}), anthropicApiKey: settings.anthropicApiKey } });
+      replaceAll({
+        subjects: db.subjects,
+        settings: { ...settings, ...(db.settings ?? {}), anthropicApiKey: settings.anthropicApiKey },
+        prefs: { ...prefs, ...(db.prefs ?? {}) },
+      });
     } catch (err) {
       setError(`Importazione fallita: ${(err as Error).message}`);
     } finally {
@@ -95,7 +102,7 @@ export default function SettingsPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 p-8">
-      <h1 className="text-2xl font-semibold">Impostazioni AI</h1>
+      <h1 className="text-2xl font-semibold">Impostazioni</h1>
 
       <Card className="space-y-4">
         <h2 className="font-semibold">Provider</h2>
@@ -182,7 +189,8 @@ export default function SettingsPage() {
               Le richieste consumano la quota del tuo piano (la stessa di claude.ai e Claude Code). Claude viene eseguito senza strumenti,
               fuori dalla cartella del progetto: risponde soltanto, non legge né modifica file. Se non sei loggato, apri un terminale, esegui{" "}
               <code className="text-indigo-200">claude</code> e poi <code className="text-indigo-200">/login</code>. Temperatura e
-              max token non si applicano a questo provider; puoi invece alzare               max token non si applicano a questo provider.quot;Max caratteri di materiale              max token non si applicano a questo provider.quot; (es. 60000), perché Claude gestisce contesti molto lunghi.
+              max token non si applicano a questo provider; puoi invece alzare &quot;Max caratteri di materiale&quot; (es. 60000), perché
+              Claude gestisce contesti molto lunghi.
             </p>
           </div>
         )}
@@ -267,6 +275,82 @@ export default function SettingsPage() {
         )}
         {error && <ErrorBox>{error}</ErrorBox>}
       </Card>
+
+      <div id="studio" className="scroll-mt-6">
+      <Card className="space-y-4">
+        <div>
+          <h2 className="flex items-center gap-2 font-semibold">
+            <Timer className="h-4 w-4 text-rose-400" /> Timer e calendario
+          </h2>
+          <p className="mt-1 text-sm text-zinc-400">
+            Lezioni teoriche: pomodoro a durata fissa. Lezioni pratiche: la pausa viene calcolata a fine lezione in base a quanto hai
+            lavorato, alla difficoltà e alla stanchezza della giornata. Le modifiche si salvano subito.
+          </p>
+        </div>
+        <div className="grid gap-4 md:grid-cols-4">
+          {(
+            [
+              ["pomodoroWorkMin", "Pomodoro (min)", 10, 90],
+              ["pomodoroShortBreakMin", "Pausa breve (min)", 2, 30],
+              ["pomodoroLongBreakMin", "Pausa lunga (min)", 5, 60],
+              ["pomodoroLongEvery", "Pausa lunga ogni N pomodori", 2, 8],
+            ] as const
+          ).map(([key, label, min, max]) => (
+            <label key={key} className="space-y-1 text-sm">
+              <span className="text-zinc-400">{label}</span>
+              <input
+                type="number"
+                min={min}
+                max={max}
+                className={input}
+                value={prefs[key]}
+                onChange={(e) => {
+                  const v = Number(e.target.value);
+                  if (Number.isFinite(v) && v >= min && v <= max) updatePrefs({ [key]: v });
+                }}
+              />
+            </label>
+          ))}
+        </div>
+        <div className="flex flex-wrap gap-6 text-sm">
+          <label className="flex items-center gap-2">
+            <input type="checkbox" className="accent-indigo-500" checked={prefs.sound} onChange={(e) => updatePrefs({ sound: e.target.checked })} />
+            Avviso sonoro a fine fase
+          </label>
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              className="accent-indigo-500"
+              checked={prefs.allowSkipBreak}
+              onChange={(e) => updatePrefs({ allowSkipBreak: e.target.checked })}
+            />
+            Permetti di saltare le pause <span className="text-xs text-zinc-500">(sconsigliato)</span>
+          </label>
+        </div>
+        <div className="space-y-2 text-sm">
+          <span className="text-zinc-400">Giorni di riposo nel calendario verso l&apos;esame</span>
+          <div className="flex flex-wrap gap-2">
+            {[1, 2, 3, 4, 5, 6, 0].map((d) => {
+              const on = prefs.restWeekdays.includes(d);
+              return (
+                <button
+                  key={d}
+                  onClick={() =>
+                    updatePrefs({ restWeekdays: on ? prefs.restWeekdays.filter((x) => x !== d) : [...prefs.restWeekdays, d].sort() })
+                  }
+                  className={clsx(
+                    "rounded-lg border px-3 py-1.5",
+                    on ? "border-indigo-500 bg-indigo-950/40 text-indigo-200" : "border-zinc-800 text-zinc-400 hover:border-zinc-700",
+                  )}
+                >
+                  {WEEKDAY_NAMES[d]}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </Card>
+      </div>
 
       <Card className="space-y-3 text-sm text-zinc-400">
         <h2 className="font-semibold text-zinc-100">Come avviare un LLM locale gratuito</h2>
