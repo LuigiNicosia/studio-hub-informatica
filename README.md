@@ -16,6 +16,10 @@ npm run dev          # http://localhost:3000
 
 Per la versione ottimizzata: `npm run build && npm start`.
 
+**Su Windows, con un doppio clic:** apri `avvia.bat`. Installa le dipendenze se mancano, avvia il sito e apre il
+browser; se il sito è già acceso apre solo il browser. Per fermarlo chiudi la finestra del terminale. Puoi creare un
+collegamento sul Desktop a `avvia.bat` (tasto destro → *Invia a* → *Desktop*).
+
 ### Motore AI (opzionale ma consigliato)
 
 1. **LM Studio**: scarica un modello instruct (es. *Qwen2.5-Coder 7B/14B Instruct*, *Llama 3.1 8B Instruct*),
