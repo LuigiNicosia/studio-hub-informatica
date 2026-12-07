@@ -4,17 +4,31 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import clsx from "clsx";
-import { BookOpen, CalendarClock, CheckCircle2, Circle, CircleDot, Code2, FileText, GraduationCap, Play, Plus, Telescope, Trash2, Trophy } from "lucide-react";
+import {
+  BookOpen,
+  CalendarClock,
+  CalendarDays,
+  CheckCircle2,
+  Circle,
+  CircleDot,
+  Code2,
+  FileText,
+  GraduationCap,
+  Layers,
+  Play,
+  Plus,
+  Telescope,
+  Trash2,
+  Trophy,
+} from "lucide-react";
 import { findSubject, useStore } from "@/lib/store";
 import { blockProgress, nextLesson, subjectProgress } from "@/lib/progress";
 import { MATERIAL_KIND_LABEL, type LessonKind } from "@/lib/types";
 import { uid } from "@/lib/utils";
+import { diffDays, todayStr } from "@/lib/dates";
+import { dueCards } from "@/lib/srs";
+import TodayPlan from "@/components/TodayPlan";
 import { Badge, Button, Card, PriorityBadge, ProgressBar } from "@/components/ui";
-
-function daysUntil(date: string) {
-  const ms = new Date(date + "T00:00:00").getTime() - new Date(new Date().toDateString()).getTime();
-  return Math.round(ms / 86_400_000);
-}
 
 export default function SubjectPage() {
   const { id } = useParams<{ id: string }>();
@@ -29,7 +43,33 @@ export default function SubjectPage() {
 
   const p = subjectProgress(subject);
   const nx = nextLesson(subject);
-  const days = subject.examDate ? daysUntil(subject.examDate) : null;
+  const today = todayStr();
+  const days = subject.examDate ? diffDays(today, subject.examDate) : null;
+  const due = dueCards(subject.flashcards, today).length;
+  const lastMock = (subject.mockExams ?? []).filter((m) => m.attempt).at(-1)?.attempt;
+  const tools = [
+    {
+      href: `/subject/${subject.id}/calendar`,
+      Icon: CalendarDays,
+      color: "text-amber-400",
+      title: "Calendario verso l'esame",
+      desc: subject.examDate ? "Cosa fare ogni giorno fino all'esame" : "Imposta la data e ottieni il piano giornaliero",
+    },
+    {
+      href: `/subject/${subject.id}/exam`,
+      Icon: GraduationCap,
+      color: "text-rose-400",
+      title: "Simulazione d'esame",
+      desc: lastMock ? `Ultima: ${lastMock.grade === 31 ? "30 e lode" : `${lastMock.grade}/30`}` : "Prova completa a tempo, con voto in trentesimi",
+    },
+    {
+      href: `/subject/${subject.id}/flashcards`,
+      Icon: Layers,
+      color: "text-indigo-400",
+      title: "Flashcard",
+      desc: due > 0 ? `${due} da ripassare oggi` : `${subject.flashcards?.length ?? 0} schede · ripasso a intervalli`,
+    },
+  ];
 
   function addLesson(blockId: string) {
     const draft = newLesson[blockId];
@@ -96,6 +136,19 @@ export default function SubjectPage() {
         </div>
         <ProgressBar percent={p.percent} />
       </Card>
+
+      <div className="grid gap-3 md:grid-cols-3">
+        {tools.map(({ href, Icon, color, title, desc }) => (
+          <Link key={href} href={href} className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-4 transition-colors hover:border-zinc-600">
+            <div className="flex items-center gap-2 text-sm font-medium">
+              <Icon className={clsx("h-4 w-4", color)} /> {title}
+            </div>
+            <p className="mt-1 text-xs text-zinc-400">{desc}</p>
+          </Link>
+        ))}
+      </div>
+
+      {subject.examDate && days !== null && days >= 0 && <TodayPlan subject={subject} />}
 
       {subject.analysis && (subject.analysis.summary || subject.analysis.priorities.length > 0) && (
         <Card>

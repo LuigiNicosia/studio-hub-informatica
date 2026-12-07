@@ -2,10 +2,13 @@
 
 import Link from "next/link";
 import clsx from "clsx";
-import { BookCheck, CalendarClock, ListChecks, Plus, Target, Trophy } from "lucide-react";
+import { BookCheck, CalendarClock, Layers, ListChecks, Plus, Target, Trophy } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { nextLesson, subjectProgress } from "@/lib/progress";
 import { formatDate } from "@/lib/utils";
+import { dueCards } from "@/lib/srs";
+import { formatDay, todayStr } from "@/lib/dates";
+import TodayPlan from "@/components/TodayPlan";
 import { OfflineNotice } from "@/components/AIStatusIndicator";
 import { Badge, Button, Card, ProgressBar } from "@/components/ui";
 
@@ -39,9 +42,12 @@ export default function DashboardPage() {
     .sort((x, y) => x.best - y.best)
     .slice(0, 5);
 
+  const today = todayStr();
   const exams = subjects
-    .filter((s) => s.examDate && new Date(s.examDate) >= new Date(new Date().toDateString()))
+    .filter((s) => s.examDate && s.examDate >= today)
     .sort((a, b) => a.examDate!.localeCompare(b.examDate!));
+
+  const dueTotal = subjects.reduce((n, s) => n + dueCards(s.flashcards, today).length, 0);
 
   const stats = [
     { label: "Lezioni completate", value: `${totals.lessonsDone}/${totals.lessonsTotal}`, Icon: BookCheck },
@@ -65,6 +71,29 @@ export default function DashboardPage() {
       </div>
 
       <OfflineNotice action="la generazione di nuovi contenuti" />
+
+      {(exams.length > 0 || dueTotal > 0) && (
+        <div className="space-y-2">
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-zinc-500">Oggi</h2>
+          {dueTotal > 0 && (
+            <Link
+              href="/review"
+              className="flex items-center gap-3 rounded-xl border border-indigo-900 bg-indigo-950/30 px-4 py-3 text-sm hover:border-indigo-700"
+            >
+              <Layers className="h-4 w-4 text-indigo-300" />
+              <span className="flex-1">
+                {dueTotal} flashcard da ripassare in tutte le materie
+              </span>
+              <span className="text-indigo-300">Ripassa ora →</span>
+            </Link>
+          )}
+          <div className="grid gap-4 lg:grid-cols-2">
+            {exams.map((s) => (
+              <TodayPlan key={s.id} subject={s} compact />
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {stats.map(({ label, value, Icon }) => (
@@ -133,10 +162,10 @@ export default function DashboardPage() {
               <h2 className="text-sm font-semibold uppercase tracking-wider text-zinc-500">Prossimi esami</h2>
               <Card className="space-y-2 p-4">
                 {exams.map((s) => (
-                  <Link key={s.id} href={`/subject/${s.id}`} className="flex items-center gap-2 text-sm hover:text-indigo-300">
+                  <Link key={s.id} href={`/subject/${s.id}/calendar`} className="flex items-center gap-2 text-sm hover:text-indigo-300">
                     <CalendarClock className="h-4 w-4 text-amber-400" />
                     <span className="flex-1 truncate">{s.name}</span>
-                    <span className="text-zinc-500">{new Date(s.examDate!).toLocaleDateString("it-IT")}</span>
+                    <span className="text-zinc-500">{formatDay(s.examDate!, today)}</span>
                   </Link>
                 ))}
               </Card>

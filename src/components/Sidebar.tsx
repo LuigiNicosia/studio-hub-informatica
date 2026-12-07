@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import clsx from "clsx";
 import {
   BookOpen,
+  CalendarDays,
   ChevronDown,
   ChevronRight,
   CheckCircle2,
@@ -13,6 +14,7 @@ import {
   CircleDot,
   Code2,
   GraduationCap,
+  Layers,
   LayoutDashboard,
   Plus,
   Settings,
@@ -21,6 +23,8 @@ import {
 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { blockProgress, subjectProgress } from "@/lib/progress";
+import { dueCards } from "@/lib/srs";
+import { todayStr } from "@/lib/dates";
 import type { Lesson } from "@/lib/types";
 import { ProgressBar } from "./ui";
 import AIStatusIndicator from "./AIStatusIndicator";
@@ -37,6 +41,8 @@ export default function Sidebar() {
   const pathname = usePathname();
   const activeSubjectId = pathname.match(/^\/subject\/([^/]+)/)?.[1];
   const [open, setOpen] = useState<Record<string, boolean>>({});
+  const today = todayStr();
+  const dueTotal = subjects.reduce((n, s) => n + dueCards(s.flashcards, today).length, 0);
 
   useEffect(() => {
     if (activeSubjectId) setOpen((o) => ({ ...o, [activeSubjectId]: true }));
@@ -66,6 +72,10 @@ export default function Sidebar() {
         </Link>
         <Link href="/new" className={navItem("/new", pathname === "/new")}>
           <Plus className="h-4 w-4" /> Nuova materia
+        </Link>
+        <Link href="/review" className={navItem("/review", pathname === "/review")}>
+          <Layers className="h-4 w-4" /> <span className="flex-1">Ripasso di oggi</span>
+          {dueTotal > 0 && <span className="rounded-full bg-indigo-600 px-2 text-xs font-medium text-white">{dueTotal}</span>}
         </Link>
       </nav>
 
@@ -107,6 +117,27 @@ export default function Sidebar() {
 
               {isOpen && (
                 <div className="space-y-2 pb-2 pl-6 pr-1">
+                  <div className="flex gap-1 px-1">
+                    {[
+                      { href: `/subject/${s.id}/calendar`, Icon: CalendarDays, label: "Calendario", badge: 0 },
+                      { href: `/subject/${s.id}/exam`, Icon: GraduationCap, label: "Simulazione", badge: 0 },
+                      { href: `/subject/${s.id}/flashcards`, Icon: Layers, label: "Flashcard", badge: dueCards(s.flashcards, today).length },
+                    ].map(({ href, Icon, label, badge }) => (
+                      <Link
+                        key={href}
+                        href={href}
+                        title={label}
+                        className={clsx(
+                          "flex flex-1 items-center justify-center gap-1 rounded-md px-1.5 py-1 text-[11px]",
+                          pathname === href ? "bg-indigo-600/20 text-indigo-200" : "text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100",
+                        )}
+                      >
+                        <Icon className="h-3.5 w-3.5 shrink-0" />
+                        <span className="truncate">{label}</span>
+                        {badge > 0 && <span className="rounded-full bg-indigo-600 px-1.5 text-[10px] text-white">{badge}</span>}
+                      </Link>
+                    ))}
+                  </div>
                   {s.blocks.map((b, bi) => {
                     const bp = blockProgress(b);
                     return (
@@ -170,7 +201,7 @@ export default function Sidebar() {
         <AIStatusIndicator />
         <div className="flex items-center justify-between">
           <Link href="/settings" className={navItem("/settings", pathname === "/settings")}>
-            <Settings className="h-4 w-4" /> Impostazioni AI
+            <Settings className="h-4 w-4" /> Impostazioni
           </Link>
           <span className="pr-2 text-[11px] text-zinc-500">
             {saveState === "saving" ? "Salvataggio…" : saveState === "error" ? "⚠ errore salvataggio" : saveState === "saved" ? "Salvato" : ""}
