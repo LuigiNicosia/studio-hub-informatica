@@ -33,6 +33,8 @@ collegamento sul Desktop a `avvia.bat` (tasto destro → *Invia a* → *Desktop*
 5. **Anthropic API** (opzionale, a consumo): scegli il provider nelle Impostazioni e inserisci la chiave, oppure copia `.env.example` in
    `.env.local` e imposta `ANTHROPIC_API_KEY`.
 
+In fondo alla sidebar (e nelle Impostazioni) scegli il **tema**: scuro, chiaro o come il sistema operativo.
+
 Il pallino in basso nella sidebar mostra lo stato del motore AI; viene ricontrollato ogni 30 secondi.
 Senza AI puoi comunque sfogliare materie e lezioni, vedere i diagrammi salvati, usare l'editor e svolgere gli esamini
 già generati (scelta multipla e output di codice si correggono in automatico, le risposte aperte con una stima offline).

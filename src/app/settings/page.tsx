@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { CheckCircle2, Cloud, Download, HardDrive, PlugZap, PowerOff, Sparkles, Timer, Upload, XCircle } from "lucide-react";
 import { WEEKDAY_NAMES } from "@/lib/dates";
+import ThemeToggle from "@/components/ThemeToggle";
 import { useStore, type AIStatusState } from "@/lib/store";
 import { callAI } from "@/lib/ai/client";
 import type { AIProvider, AISettings, Database } from "@/lib/types";
@@ -105,6 +106,14 @@ export default function SettingsPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-6 p-8">
       <h1 className="text-2xl font-semibold">Impostazioni</h1>
+
+      <Card className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="font-semibold">Aspetto</h2>
+          <p className="text-sm text-zinc-400">Tema scuro, chiaro o uguale a quello del sistema operativo.</p>
+        </div>
+        <ThemeToggle withLabels />
+      </Card>
 
       <Card className="space-y-4">
         <h2 className="font-semibold">Provider</h2>

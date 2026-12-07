@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { Loader2 } from "lucide-react";
 import { useStore } from "@/lib/store";
+import { useTheme } from "@/lib/theme";
 import Sidebar from "./Sidebar";
 import StudyTimer from "./StudyTimer";
 import { Button, ErrorBox } from "./ui";
@@ -16,6 +17,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => useTheme.getState().init(), []);
 
   // Ricontrolla periodicamente lo stato del motore AI (es. LM Studio avviato dopo l'app).
   useEffect(() => {

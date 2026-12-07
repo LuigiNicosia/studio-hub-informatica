@@ -29,6 +29,7 @@ import { todayStr } from "@/lib/dates";
 import type { Lesson } from "@/lib/types";
 import { ProgressBar } from "./ui";
 import AIStatusIndicator from "./AIStatusIndicator";
+import ThemeToggle from "./ThemeToggle";
 
 function StatusIcon({ status }: { status: Lesson["status"] }) {
   if (status === "done") return <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" />;
@@ -53,7 +54,7 @@ export default function Sidebar() {
   const navItem = (href: string, active: boolean) =>
     clsx(
       "flex items-center gap-2 rounded-lg px-3 py-2 text-sm transition-colors",
-      active ? "bg-zinc-800 text-white" : "text-zinc-400 hover:bg-zinc-900 hover:text-zinc-100",
+      active ? "bg-zinc-800 text-zinc-50" : "text-zinc-400 hover:bg-zinc-900 hover:text-zinc-100",
     );
 
   return (
@@ -204,6 +205,10 @@ export default function Sidebar() {
 
       <div className="space-y-2 border-t border-zinc-800 p-3">
         <AIStatusIndicator />
+        <div className="flex items-center justify-between px-1">
+          <span className="text-xs text-zinc-500">Tema</span>
+          <ThemeToggle />
+        </div>
         <div className="flex items-center justify-between">
           <Link href="/settings" className={navItem("/settings", pathname === "/settings")}>
             <Settings className="h-4 w-4" /> Impostazioni

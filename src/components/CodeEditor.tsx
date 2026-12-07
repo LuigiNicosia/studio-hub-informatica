@@ -12,6 +12,7 @@ import { cpp } from "@codemirror/lang-cpp";
 import { rust } from "@codemirror/lang-rust";
 import { sql } from "@codemirror/lang-sql";
 import type { CodeIssue } from "@/lib/types";
+import { useTheme } from "@/lib/theme";
 
 function languageExtension(lang: string): Extension {
   switch (lang) {
@@ -127,6 +128,7 @@ export default function CodeEditor({
   focus?: FocusRequest | null;
 }) {
   const ref = useRef<ReactCodeMirrorRef>(null);
+  const dark = useTheme((s) => s.resolved) === "dark";
   const clickRef = useRef(onIssueClick);
   clickRef.current = onIssueClick;
 
@@ -160,7 +162,7 @@ export default function CodeEditor({
       ref={ref}
       value={value}
       onChange={onChange}
-      theme={oneDark}
+      theme={dark ? oneDark : "light"}
       height="100%"
       className="h-full"
       extensions={extensions}

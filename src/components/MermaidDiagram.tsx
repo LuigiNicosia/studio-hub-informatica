@@ -2,29 +2,43 @@
 
 import { useEffect, useId, useState } from "react";
 import { Loader2 } from "lucide-react";
+import { useTheme, type ResolvedTheme } from "@/lib/theme";
 
-let initialized = false;
+const THEME_VARS: Record<ResolvedTheme, Record<string, string>> = {
+  dark: {
+    primaryColor: "#312e81",
+    primaryTextColor: "#e0e7ff",
+    primaryBorderColor: "#6366f1",
+    lineColor: "#a1a1aa",
+    secondaryColor: "#164e63",
+    tertiaryColor: "#18181b",
+    background: "#09090b",
+  },
+  light: {
+    primaryColor: "#e0e7ff",
+    primaryTextColor: "#1e1b4b",
+    primaryBorderColor: "#6366f1",
+    lineColor: "#52525b",
+    secondaryColor: "#cffafe",
+    tertiaryColor: "#f4f4f5",
+    background: "#ffffff",
+  },
+};
 
-async function getMermaid() {
+let initializedFor: ResolvedTheme | null = null;
+
+async function getMermaid(theme: ResolvedTheme = useTheme.getState().resolved) {
   const mermaid = (await import("mermaid")).default;
-  if (!initialized) {
+  if (initializedFor !== theme) {
     mermaid.initialize({
       startOnLoad: false,
-      theme: "dark",
+      theme: theme === "dark" ? "dark" : "default",
       securityLevel: "strict",
       fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif",
       flowchart: { htmlLabels: true, curve: "basis" },
-      themeVariables: {
-        primaryColor: "#312e81",
-        primaryTextColor: "#e0e7ff",
-        primaryBorderColor: "#6366f1",
-        lineColor: "#a1a1aa",
-        secondaryColor: "#164e63",
-        tertiaryColor: "#18181b",
-        background: "#09090b",
-      },
+      themeVariables: THEME_VARS[theme],
     });
-    initialized = true;
+    initializedFor = theme;
   }
   return mermaid;
 }
@@ -45,6 +59,7 @@ export default function MermaidDiagram({ code, onError }: { code: string; onErro
   const id = "mmd" + rawId.replace(/[^a-zA-Z0-9]/g, "");
   const [svg, setSvg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const theme = useTheme((s) => s.resolved);
 
   useEffect(() => {
     let cancelled = false;
@@ -52,7 +67,7 @@ export default function MermaidDiagram({ code, onError }: { code: string; onErro
     setError(null);
     (async () => {
       try {
-        const mermaid = await getMermaid();
+        const mermaid = await getMermaid(theme);
         await mermaid.parse(code);
         const { svg } = await mermaid.render(id, code);
         if (!cancelled) {
@@ -74,7 +89,7 @@ export default function MermaidDiagram({ code, onError }: { code: string; onErro
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [code, id]);
+  }, [code, id, theme]);
 
   if (error) {
     return (

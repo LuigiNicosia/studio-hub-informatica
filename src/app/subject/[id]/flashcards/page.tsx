@@ -97,7 +97,7 @@ export default function FlashcardsPage() {
               setTab(value);
               if (value === "review") setSessionKey((k) => k + 1);
             }}
-            className={clsx("flex-1 rounded-md px-3 py-1.5", tab === value ? "bg-zinc-700 text-white" : "text-zinc-400 hover:text-zinc-200")}
+            className={clsx("flex-1 rounded-md px-3 py-1.5", tab === value ? "bg-zinc-700 text-zinc-50" : "text-zinc-400 hover:text-zinc-200")}
           >
             {label}
           </button>
