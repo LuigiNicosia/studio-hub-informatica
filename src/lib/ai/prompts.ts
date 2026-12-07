@@ -229,6 +229,72 @@ Schema JSON richiesto:
 
 // ---------- Esamino ----------
 
+// ---------- Flashcard ----------
+
+export function flashcardsPrompt(subject: Subject, lesson: Lesson): string {
+  const content = lesson.content;
+  return `Crea FLASHCARD per il ripasso a intervalli della lezione "${lesson.title}" (materia "${subject.name}").
+
+CONTENUTO DELLA LEZIONE:
+${content?.markdown ?? lesson.summary}
+${content?.keyPoints.length ? `\nPunti chiave:\n- ${content.keyPoints.join("\n- ")}` : ""}
+${content?.exercise ? `\nEsercizio: ${content.exercise.prompt}` : ""}
+
+Regole per flashcard efficaci:
+- 6-12 schede, UN solo concetto per scheda (principio dell'informazione minima);
+- il fronte è una domanda precisa che richiede di RICORDARE (non riconoscere): definizioni, proprietà, complessità,
+  differenze tra concetti, passi di un algoritmo, "cosa succede se…", output di piccoli snippet;
+- il retro è breve (1-3 frasi) ma completo e corretto;
+- ${subject.mode === "exam" ? "privilegia ciò che viene chiesto agli esami: definizioni formali, teoremi, procedure di calcolo." : "privilegia la comprensione e i collegamenti tra concetti."}
+- "code" solo se serve uno snippet sul fronte, altrimenti null.
+
+Schema JSON richiesto:
+{ "cards": [ { "front": "domanda", "back": "risposta", "code": null } ] }`;
+}
+
+// ---------- Simulazione d'esame ----------
+
+export function mockExamPrompt(input: {
+  subject: Subject;
+  questionCount: number;
+  durationMin: number;
+  pastExams: string;
+  context: string;
+}): string {
+  const { subject } = input;
+  const program = subject.blocks
+    .map(
+      (b) =>
+        `## ${b.title}\n${b.lessons.map((l) => `- ${l.title} [${l.kind}, priorità ${l.priority}]${l.content?.keyPoints.length ? `: ${l.content.keyPoints.slice(0, 3).join("; ")}` : ""}`).join("\n")}`,
+    )
+    .join("\n");
+  const priorities = subject.analysis?.priorities.length
+    ? subject.analysis.priorities.map((p) => `- ${p.topic} (${p.weight}): ${p.reason}`).join("\n")
+    : "(non disponibili)";
+  return `Crea una SIMULAZIONE D'ESAME COMPLETA per "${subject.name}": ${input.questionCount} domande da svolgere in ${input.durationMin} minuti.
+
+${input.pastExams ? `TESTI D'ESAME PASSATI DEL DOCENTE (riproduci FEDELMENTE stile, formato, tipo di esercizi, difficoltà e lessico;
+non copiare le domande identiche ma creane di nuove dello stesso tipo):
+${input.pastExams}` : "Non ci sono testi d'esame passati: crea un esame universitario realistico e rigoroso per questa materia."}
+
+PROGRAMMA (copri tutti i blocchi, con più domande sugli argomenti ad alta priorità):
+${program}
+
+PRIORITÀ D'ESAME:
+${priorities}
+
+MATERIALI PERTINENTI:
+${input.context || "(nessuno)"}
+
+Regole:
+- mescola esercizi/problemi da svolgere ("open"), domande teoriche ("open" o "short"), ${subject.blocks.some((b) => b.lessons.some((l) => l.kind === "coding")) ? `analisi di codice ("code-output" con lo snippet in "code"), ` : ""}e qualche "multiple" (4 opzioni) se il docente le usa;
+- "points" da 1 a 5 in proporzione a difficoltà e tempo richiesto; il tempo totale deve essere adeguato a ${input.durationMin} minuti;
+- "expected" è la soluzione completa che il docente si aspetta (con i passaggi per gli esercizi), "explanation" i criteri di correzione.
+
+Schema JSON richiesto:
+{ "questions": [ { "type": "multiple|short|open|code-output", "prompt": "string", "code": null, "options": ["a","b","c","d"], "correctIndex": 0, "expected": "string", "explanation": "string", "points": 2 } ] }`;
+}
+
 export function quizPrompt(subject: Subject, block: Block, context: string): string {
   const lessons = block.lessons
     .map((l) => {

@@ -107,3 +107,15 @@ export const GradeSchema = z.object({
   ),
 });
 export type GradeResult = z.infer<typeof GradeSchema>;
+
+export const FlashcardsSchema = z.object({
+  cards: z
+    .array(
+      z.object({
+        front: z.string(),
+        back: z.string(),
+        code: z.string().nullish(),
+      }),
+    )
+    .min(1),
+});

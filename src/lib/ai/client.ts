@@ -6,6 +6,8 @@ import type {
   AISettings,
   Block,
   CodeReview,
+  Flashcard,
+  MockExam,
   Diagram,
   Lesson,
   LessonContent,
@@ -18,9 +20,12 @@ import type {
 } from "../types";
 import { MATERIAL_KIND_LABEL } from "../types";
 import { nowIso, truncate, uid } from "../utils";
+import { newCard } from "../srs";
 import { extractJson } from "./json";
 import {
   diagramRepairPrompt,
+  flashcardsPrompt,
+  mockExamPrompt,
   DIGEST_SYSTEM,
   digestPrompt,
   diagramVariantPrompt,
@@ -34,12 +39,14 @@ import {
 } from "./prompts";
 import {
   DiagramSchema,
+  FlashcardsSchema,
   GradeSchema,
   LessonSchema,
   PlanSchema,
   QuizSchema,
   ReviewSchema,
   type PlanResult,
+  type QuizResult,
 } from "./schemas";
 
 export interface ChatMessage {
@@ -339,7 +346,12 @@ export async function generateQuiz(settings: AISettings, subject: Subject, block
     Math.floor(settings.maxContextChars * 0.6),
   );
   const r = await callJson(settings, tutorSystem(subject.mode), quizPrompt(subject, block, context), QuizSchema);
-  const questions: QuizQuestion[] = r.questions
+  return { questions: toQuizQuestions(r.questions), passThreshold: 0.6, generatedAt: nowIso() };
+}
+
+/** Converte le domande validate in QuizQuestion (scelte multiple malformate → risposta breve). */
+function toQuizQuestions(raw: QuizResult["questions"]): QuizQuestion[] {
+  return raw
     .map((q) => {
       const base = {
         id: uid("q"),
@@ -361,7 +373,75 @@ export async function generateQuiz(settings: AISettings, subject: Subject, block
       return { ...base, type: q.type };
     })
     .filter((q) => q.prompt.trim().length > 0);
-  return { questions, passThreshold: 0.6, generatedAt: nowIso() };
+}
+
+// ---------- Flashcard ----------
+
+export async function generateFlashcards(settings: AISettings, subject: Subject, lesson: Lesson): Promise<Flashcard[]> {
+  const r = await callJson(settings, tutorSystem(subject.mode), flashcardsPrompt(subject, lesson), FlashcardsSchema);
+  return r.cards
+    .filter((c) => c.front.trim() && c.back.trim())
+    .map((c) =>
+      newCard({ front: c.front, back: c.back, code: c.code ?? undefined, source: "lesson", sourceRef: lesson.id, lessonTitle: lesson.title }),
+    );
+}
+
+// ---------- Simulazione d'esame ----------
+
+export interface MockExamOptions {
+  questionCount: number;
+  durationMin: number;
+}
+
+export async function generateMockExam(
+  settings: AISettings,
+  subject: Subject,
+  opts: MockExamOptions,
+): Promise<MockExam> {
+  // I testi d'esame del docente hanno la precedenza: definiscono stile e formato
+  const examMaterials = subject.materials.filter((m) => m.kind === "past-exam");
+  const pastExams = selectRelevantContext(examMaterials, "", Math.floor(settings.maxContextChars * 0.5));
+  const others = subject.materials.filter((m) => m.kind !== "past-exam");
+  const topics = subject.blocks.flatMap((b) => b.lessons.filter((l) => l.priority !== "low").map((l) => l.title)).join(" ");
+  const context = selectRelevantContext(others, topics, Math.floor(settings.maxContextChars * (pastExams ? 0.3 : 0.6)));
+  const r = await callJson(
+    settings,
+    tutorSystem("exam"),
+    mockExamPrompt({ subject, questionCount: opts.questionCount, durationMin: opts.durationMin, pastExams, context }),
+    QuizSchema,
+  );
+  return { id: uid("mock"), createdAt: nowIso(), source: "ai", durationMin: opts.durationMin, questions: toQuizQuestions(r.questions) };
+}
+
+/**
+ * Simulazione senza AI: pesca dalle domande degli esamini già generati,
+ * coprendo tutti i blocchi a rotazione e mescolando l'ordine.
+ */
+export function composeOfflineMockExam(subject: Subject, opts: MockExamOptions): MockExam | null {
+  const pools = subject.blocks
+    .map((b) => [...(b.quiz?.questions ?? [])].sort(() => Math.random() - 0.5))
+    .filter((p) => p.length > 0);
+  if (!pools.length) return null;
+  const picked: QuizQuestion[] = [];
+  for (let round = 0; picked.length < opts.questionCount && pools.some((p) => p.length); round++) {
+    for (const pool of pools) {
+      const q = pool.shift();
+      if (q && picked.length < opts.questionCount) picked.push({ ...q, id: uid("q") });
+    }
+  }
+  return {
+    id: uid("mock"),
+    createdAt: nowIso(),
+    source: "offline",
+    durationMin: opts.durationMin,
+    questions: picked.sort(() => Math.random() - 0.5),
+  };
+}
+
+/** Voto in trentesimi da una percentuale (31 = 30 e lode). */
+export function gradeOutOf30(score: number): number {
+  if (score >= 97) return 31;
+  return Math.round((score / 100) * 30);
 }
 
 function normalizeOutput(s: string): string {

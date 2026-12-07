@@ -10,6 +10,7 @@ import { generateQuiz, gradeQuiz } from "@/lib/ai/client";
 import { blockProgress } from "@/lib/progress";
 import type { QuizAttempt, QuizQuestion } from "@/lib/types";
 import { formatDate, uid, nowIso } from "@/lib/utils";
+import { cardsFromErrors } from "@/lib/srs";
 import { OfflineNotice } from "@/components/AIStatusIndicator";
 import { Badge, Button, Card, ErrorBox, ProgressBar } from "@/components/ui";
 
@@ -31,6 +32,8 @@ export default function QuizPage() {
   const aiOnline = useStore((s) => s.ai.online);
   const updateBlock = useStore((s) => s.updateBlock);
   const addAttempt = useStore((s) => s.addAttempt);
+  const addFlashcards = useStore((s) => s.addFlashcards);
+  const [newCards, setNewCards] = useState(0);
 
   const [phase, setPhase] = useState<Phase>("intro");
   const [answers, setAnswers] = useState<Record<string, string>>({});
@@ -89,6 +92,10 @@ export default function QuizPage() {
         passed: score >= quiz.passThreshold * 100,
       };
       addAttempt(subject.id, block.id, attempt);
+      // Ogni errore diventa una flashcard da ripassare
+      const cards = cardsFromErrors(subject, quiz.questions, results);
+      addFlashcards(subject.id, cards);
+      setNewCards(cards.length);
       setViewAttempt(attempt);
       setPhase("result");
       if (aiError) setGradeWarning(`Correzione AI non riuscita (${aiError}): le risposte aperte sono state stimate offline.`);
@@ -256,6 +263,14 @@ export default function QuizPage() {
             </div>
             <ProgressBar percent={viewAttempt.score} />
             {gradeWarning && <p className="text-sm text-amber-300">{gradeWarning}</p>}
+            {newCards > 0 && (
+              <p className="text-sm text-indigo-300">
+                {newCards} {newCards === 1 ? "errore è diventato una flashcard" : "errori sono diventati flashcard"} da ripassare:{" "}
+                <Link href={`/subject/${subject.id}/flashcards`} className="underline">
+                  vai al ripasso
+                </Link>
+              </p>
+            )}
           </Card>
 
           {viewAttempt.results.map((r, i) => {
