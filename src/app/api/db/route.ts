@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { readDb, writeDb } from "@/lib/server/db";
-import type { Database } from "@/lib/types";
+import { DEFAULT_PREFS, type Database } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +22,7 @@ export async function PUT(req: Request) {
   if (!body || !Array.isArray(body.subjects) || typeof body.settings !== "object") {
     return NextResponse.json({ error: "Struttura database non valida" }, { status: 400 });
   }
-  await writeDb({ version: 1, subjects: body.subjects, settings: body.settings });
+  await writeDb({ version: 1, subjects: body.subjects, settings: body.settings, prefs: { ...DEFAULT_PREFS, ...(body.prefs ?? {}) } });
   return NextResponse.json({ ok: true });
 }
 

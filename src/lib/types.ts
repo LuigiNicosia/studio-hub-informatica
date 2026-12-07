@@ -159,7 +159,103 @@ export interface Subject {
   analysis?: SubjectAnalysis;
   blocks: Block[];
   createdAt: string;
+  /** Schede di ripasso a intervalli */
+  flashcards?: Flashcard[];
+  /** Simulazioni d'esame complete */
+  mockExams?: MockExam[];
+  /** Piano del giorno, fissato al primo accesso della giornata */
+  dayPlan?: DayPlan;
+  /** Minuti di studio concentrato per giorno (YYYY-MM-DD) */
+  studyMinutes?: Record<string, number>;
 }
+
+// ---------- Ripasso a intervalli (flashcard, algoritmo SM-2) ----------
+
+export type FlashcardSource = "lesson" | "quiz-error" | "manual";
+
+export interface Flashcard {
+  id: string;
+  front: string;
+  back: string;
+  /** Snippet di codice opzionale mostrato sul fronte */
+  code?: string;
+  source: FlashcardSource;
+  /** id della lezione o della domanda da cui nasce la scheda */
+  sourceRef?: string;
+  lessonTitle?: string;
+  createdAt: string;
+  /** Fattore di facilità SM-2 (min 1.3) */
+  ease: number;
+  /** Intervallo attuale in giorni */
+  interval: number;
+  /** Ripetizioni consecutive corrette */
+  reps: number;
+  lapses: number;
+  /** Data di scadenza (YYYY-MM-DD) */
+  due: string;
+  lastReviewed?: string;
+}
+
+// ---------- Simulazione d'esame ----------
+
+export interface MockExamAttempt {
+  finishedAt: string;
+  results: QuestionResult[];
+  score: number; // 0..100
+  grade: number; // voto in trentesimi (0..30, 31 = 30 e lode)
+  passed: boolean;
+  timeUsedSec: number;
+  autoSubmitted: boolean;
+}
+
+export interface MockExam {
+  id: string;
+  createdAt: string;
+  source: "ai" | "offline";
+  durationMin: number;
+  questions: QuizQuestion[];
+  /** Impostato quando si avvia il cronometro: sopravvive al ricaricamento della pagina */
+  startedAt?: string;
+  /** Risposte in corso (salvate mentre scrivi) */
+  draft?: Record<string, string>;
+  attempt?: MockExamAttempt;
+}
+
+// ---------- Calendario verso l'esame ----------
+
+export type PlanTaskKind = "lesson" | "quiz" | "mock" | "review" | "flashcards";
+
+export interface DayPlan {
+  date: string; // YYYY-MM-DD
+  /** id dei task, es. "lesson:<id>", "quiz:<blockId>", "mock", "review" */
+  tasks: string[];
+}
+
+// ---------- Preferenze di studio (timer) ----------
+
+export interface StudyPrefs {
+  /** Pomodoro (lezioni teoriche): minuti fissi */
+  pomodoroWorkMin: number;
+  pomodoroShortBreakMin: number;
+  pomodoroLongBreakMin: number;
+  pomodoroLongEvery: number;
+  /** Se false, le pause non si possono saltare */
+  allowSkipBreak: boolean;
+  /** Giorni della settimana senza studio nel calendario (0 = domenica) */
+  restWeekdays: number[];
+  /** Avviso sonoro a fine fase */
+  sound: boolean;
+}
+
+export const DEFAULT_PREFS: StudyPrefs = {
+  pomodoroWorkMin: 25,
+  pomodoroShortBreakMin: 5,
+  pomodoroLongBreakMin: 15,
+  pomodoroLongEvery: 4,
+  allowSkipBreak: false,
+  restWeekdays: [],
+  sound: true,
+};
 
 export type AIProvider = "local" | "claude-code" | "anthropic" | "off";
 
@@ -183,6 +279,7 @@ export interface Database {
   version: 1;
   subjects: Subject[];
   settings: AISettings;
+  prefs: StudyPrefs;
 }
 
 export const DEFAULT_SETTINGS: AISettings = {

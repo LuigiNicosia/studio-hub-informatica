@@ -2,7 +2,7 @@ import "server-only";
 import { promises as fs } from "fs";
 import path from "path";
 import type { Database } from "../types";
-import { DEFAULT_SETTINGS } from "../types";
+import { DEFAULT_PREFS, DEFAULT_SETTINGS } from "../types";
 import { seedSubjects } from "../seed";
 
 // Persistenza su file JSON locale (data/db.json) con scrittura atomica.
@@ -12,7 +12,7 @@ const DB_FILE = path.join(DATA_DIR, "db.json");
 const BACKUP_FILE = path.join(DATA_DIR, "db.backup.json");
 
 function initialDb(): Database {
-  return { version: 1, subjects: seedSubjects(), settings: { ...DEFAULT_SETTINGS } };
+  return { version: 1, subjects: seedSubjects(), settings: { ...DEFAULT_SETTINGS }, prefs: { ...DEFAULT_PREFS } };
 }
 
 export async function readDb(): Promise<Database> {
@@ -23,6 +23,7 @@ export async function readDb(): Promise<Database> {
       version: 1,
       subjects: Array.isArray(parsed.subjects) ? parsed.subjects : [],
       settings: { ...DEFAULT_SETTINGS, ...(parsed.settings ?? {}) },
+      prefs: { ...DEFAULT_PREFS, ...(parsed.prefs ?? {}) },
     };
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === "ENOENT") {

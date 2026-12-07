@@ -2,12 +2,15 @@
 
 import { create } from "zustand";
 import {
+  DEFAULT_PREFS,
   DEFAULT_SETTINGS,
+  type StudyPrefs,
   type AISettings,
   type Block,
   type Database,
   type Lesson,
   type QuizAttempt,
+  type Flashcard,
   type Subject,
 } from "./types";
 import { nowIso } from "./utils";
@@ -34,7 +37,9 @@ interface StoreState {
   load: () => Promise<void>;
   refreshAIStatus: (override?: AISettings) => Promise<AIStatusState>;
   updateSettings: (patch: Partial<AISettings>) => void;
-  replaceAll: (db: Pick<Database, "subjects" | "settings">) => void;
+  replaceAll: (db: Pick<Database, "subjects" | "settings"> & { prefs?: StudyPrefs }) => void;
+  prefs: StudyPrefs;
+  updatePrefs: (patch: Partial<StudyPrefs>) => void;
 
   addSubject: (s: Subject) => void;
   deleteSubject: (id: string) => void;
@@ -43,6 +48,9 @@ interface StoreState {
   updateLesson: (subjectId: string, lessonId: string, fn: (l: Lesson) => Lesson) => void;
   setLessonStatus: (subjectId: string, lessonId: string, status: Lesson["status"]) => void;
   addAttempt: (subjectId: string, blockId: string, attempt: QuizAttempt) => void;
+  addFlashcards: (subjectId: string, cards: Flashcard[]) => void;
+  updateFlashcard: (subjectId: string, card: Flashcard) => void;
+  removeFlashcard: (subjectId: string, cardId: string) => void;
 }
 
 // ---------- helper immutabili ----------
@@ -62,7 +70,7 @@ function mapLessonInSubject(s: Subject, lessonId: string, fn: (l: Lesson) => Les
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 
 function snapshot(state: StoreState): Database {
-  return { version: 1, subjects: state.subjects, settings: state.settings };
+  return { version: 1, subjects: state.subjects, settings: state.settings, prefs: state.prefs };
 }
 
 async function persist(get: () => StoreState, set: (p: Partial<StoreState>) => void) {
@@ -111,6 +119,7 @@ export const useStore = create<StoreState>()((set, get) => {
     saveState: "idle",
     subjects: [],
     settings: DEFAULT_SETTINGS,
+    prefs: DEFAULT_PREFS,
     ai: { checked: false, checking: false, online: false, message: "Verifica del motore AI…" },
 
     async load() {
@@ -118,7 +127,13 @@ export const useStore = create<StoreState>()((set, get) => {
         const res = await fetch("/api/db", { cache: "no-store" });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const db = (await res.json()) as Database;
-        set({ subjects: db.subjects, settings: { ...DEFAULT_SETTINGS, ...db.settings }, loaded: true, loadError: null });
+        set({
+          subjects: db.subjects,
+          settings: { ...DEFAULT_SETTINGS, ...db.settings },
+          prefs: { ...DEFAULT_PREFS, ...(db.prefs ?? {}) },
+          loaded: true,
+          loadError: null,
+        });
       } catch (err) {
         set({ loadError: (err as Error).message, loaded: false });
       }
@@ -149,8 +164,12 @@ export const useStore = create<StoreState>()((set, get) => {
       commit((s) => ({ settings: { ...s.settings, ...patch } }));
     },
 
+    updatePrefs(patch) {
+      commit((s) => ({ prefs: { ...s.prefs, ...patch } }));
+    },
+
     replaceAll(db) {
-      commit({ subjects: db.subjects, settings: { ...DEFAULT_SETTINGS, ...db.settings } });
+      commit((s) => ({ subjects: db.subjects, settings: { ...DEFAULT_SETTINGS, ...db.settings }, prefs: { ...DEFAULT_PREFS, ...(db.prefs ?? s.prefs) } }));
     },
 
     addSubject(subject) {
@@ -186,6 +205,22 @@ export const useStore = create<StoreState>()((set, get) => {
 
     addAttempt(subjectId, blockId, attempt) {
       get().updateBlock(subjectId, blockId, (b) => ({ ...b, attempts: [...b.attempts, attempt] }));
+    },
+
+    addFlashcards(subjectId, cards) {
+      if (!cards.length) return;
+      get().updateSubject(subjectId, (s) => ({ ...s, flashcards: [...(s.flashcards ?? []), ...cards] }));
+    },
+
+    updateFlashcard(subjectId, card) {
+      get().updateSubject(subjectId, (s) => ({
+        ...s,
+        flashcards: (s.flashcards ?? []).map((c) => (c.id === card.id ? card : c)),
+      }));
+    },
+
+    removeFlashcard(subjectId, cardId) {
+      get().updateSubject(subjectId, (s) => ({ ...s, flashcards: (s.flashcards ?? []).filter((c) => c.id !== cardId) }));
     },
   };
 });
