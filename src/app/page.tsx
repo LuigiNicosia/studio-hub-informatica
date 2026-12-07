@@ -14,6 +14,7 @@ import { Badge, Button, Card, ProgressBar } from "@/components/ui";
 
 export default function DashboardPage() {
   const subjects = useStore((s) => s.subjects);
+  const languages = useStore((s) => s.languages);
 
   const totals = subjects.reduce(
     (acc, s) => {
@@ -47,7 +48,7 @@ export default function DashboardPage() {
     .filter((s) => s.examDate && s.examDate >= today)
     .sort((a, b) => a.examDate!.localeCompare(b.examDate!));
 
-  const dueTotal = subjects.reduce((n, s) => n + dueCards(s.flashcards, today).length, 0);
+  const dueTotal = [...subjects, ...languages].reduce((n, s) => n + dueCards(s.flashcards, today).length, 0);
 
   const stats = [
     { label: "Lezioni completate", value: `${totals.lessonsDone}/${totals.lessonsTotal}`, Icon: BookCheck },
@@ -82,7 +83,7 @@ export default function DashboardPage() {
             >
               <Layers className="h-4 w-4 text-indigo-300" />
               <span className="flex-1">
-                {dueTotal} flashcard da ripassare in tutte le materie
+                {dueTotal} flashcard da ripassare tra materie e linguaggi
               </span>
               <span className="text-indigo-300">Ripassa ora →</span>
             </Link>

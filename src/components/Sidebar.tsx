@@ -20,6 +20,7 @@ import {
   Settings,
   Telescope,
   Trophy,
+  Zap,
 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { blockProgress, subjectProgress } from "@/lib/progress";
@@ -37,12 +38,13 @@ function StatusIcon({ status }: { status: Lesson["status"] }) {
 
 export default function Sidebar() {
   const subjects = useStore((s) => s.subjects);
+  const languages = useStore((s) => s.languages);
   const saveState = useStore((s) => s.saveState);
   const pathname = usePathname();
   const activeSubjectId = pathname.match(/^\/subject\/([^/]+)/)?.[1];
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const today = todayStr();
-  const dueTotal = subjects.reduce((n, s) => n + dueCards(s.flashcards, today).length, 0);
+  const dueTotal = [...subjects, ...languages].reduce((n, s) => n + dueCards(s.flashcards, today).length, 0);
 
   useEffect(() => {
     if (activeSubjectId) setOpen((o) => ({ ...o, [activeSubjectId]: true }));
@@ -76,6 +78,9 @@ export default function Sidebar() {
         <Link href="/review" className={navItem("/review", pathname === "/review")}>
           <Layers className="h-4 w-4" /> <span className="flex-1">Ripasso di oggi</span>
           {dueTotal > 0 && <span className="rounded-full bg-indigo-600 px-2 text-xs font-medium text-white">{dueTotal}</span>}
+        </Link>
+        <Link href="/languages" className={navItem("/languages", pathname.startsWith("/languages"))}>
+          <Zap className="h-4 w-4" /> Ripasso linguaggi
         </Link>
       </nav>
 

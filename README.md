@@ -58,6 +58,25 @@ già generati (scelta multipla e output di codice si correggono in automatico, l
   - Durante la pausa lo schermo è bloccato da un overlay con il conto alla rovescia (saltabile solo se lo abiliti nelle
     Impostazioni). I minuti studiati si registrano per materia e giorno.
 
+## Ripasso linguaggi
+
+Per tornare padrone di un linguaggio già studiato (`/languages`). I linguaggi compaiono da soli man mano che li usi
+nelle lezioni pratiche (se ne può aggiungere anche uno studiato altrove).
+
+1. **Test di partenza**: due domande veloci per argomento (output di snippet, scelta multipla, sintassi), generate
+   sulle lezioni che hai fatto. Il punteggio di ogni argomento diventa la sua *padronanza*; senza AI c'è
+   un'autovalutazione da un minuto.
+2. **Prima il più debole**: gli argomenti sono ordinati per padronanza. Per ognuno una **scheda lampo** da 5 minuti
+   (sintassi essenziale, idiomi, trappole, cosa ricordare).
+3. **Esercizi lampo a tempo**: *scrivi* il codice, *cosa stampa?*, *trova il bug*, con un tempo obiettivo. Il livello
+   (base → intermedio → avanzato) sale con la padronanza; la padronanza sale se rispondi giusto **e** nei tempi.
+   Il codice è corretto dallo stesso revisore delle lezioni pratiche (righe evidenziate nell'editor); senza AI si
+   ripetono gli esercizi già generati, con autocorrezione sulla soluzione.
+4. **Flashcard**: gli errori diventano schede automaticamente, e se ne possono creare dalle schede lampo; finiscono
+   nel *Ripasso di oggi* insieme a quelle delle materie.
+5. La sessione è pratica: parte il cronometro e, dopo almeno 10 minuti, a fine sessione scatta la pausa calcolata
+   (più lunga se molti esercizi non sono riusciti).
+
 Al primo avvio trovi due **materie demo** complete (ASD in modalità Esame, Reti in modalità Conoscenza) per provare tutto subito.
 
 ## Architettura
@@ -111,7 +130,8 @@ src/
     page.tsx                          Dashboard avanzamento
     new/page.tsx                      Creazione materia (upload, modalità, piano AI o manuale)
     settings/page.tsx                 Provider AI, timer e calendario, backup/import
-    review/page.tsx                   Ripasso flashcard di tutte le materie
+    review/page.tsx                   Ripasso flashcard di tutte le materie e dei linguaggi
+    languages/                        Ripasso linguaggi: percorsi, test di partenza, esercizi a tempo
     subject/[id]/page.tsx             Panoramica materia, priorità, blocchi
     subject/[id]/lesson/[lessonId]/   Lezione: teoria (diagrammi) o programmazione (split view)
     subject/[id]/quiz/[blockId]/      Esamino di fine blocco + storico
@@ -122,7 +142,7 @@ src/
   components/                         Sidebar, CodingView, TheoryView, StudyTimer, TodayPlan, FlashcardSession, …
   lib/
     types.ts  store.ts  progress.ts  retrieval.ts  seed.ts  utils.ts
-    schedule.ts (calendario)  srs.ts (flashcard)  pomodoro.ts (timer)  dates.ts
+    schedule.ts (calendario)  srs.ts (flashcard)  pomodoro.ts (timer)  languages.ts (ripasso linguaggi)  dates.ts
     ai/{client,prompts,schemas,json}.ts
     server/{llm,db}.ts
 data/db.json                          creato al primo avvio (escluso da git)
@@ -132,6 +152,7 @@ data/db.json                          creato al primo avvio (escluso da git)
 
 - `Ctrl+Invio` — invia il codice in correzione
 - `Ctrl+B` — mostra/nascondi la lezione nella vista programmazione
+- Esercizi lampo: `Ctrl+Invio` verifica / passa al successivo
 - Flashcard: `Spazio` gira la scheda, `1`-`4` = Di nuovo / Difficile / Bene / Facile
 
 ## Note
