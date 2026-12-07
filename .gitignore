@@ -1,0 +1,21 @@
+# dipendenze e build
+node_modules
+.next
+out
+next-env.d.ts
+*.tsbuildinfo
+
+# segreti e configurazione locale (si pubblica solo .env.example)
+.env*
+!.env.example
+
+# dati personali dell'app: materie, materiali caricati, storico, impostazioni (e un'eventuale API key)
+data/*
+!data/.gitkeep
+
+# varie
+*.log
+.DS_Store
+Thumbs.db
+.claude/
+.vscode/

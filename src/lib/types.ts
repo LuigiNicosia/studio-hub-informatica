@@ -1,0 +1,207 @@
+// Modello dati dell'applicazione. Tutto lo stato è serializzabile in JSON
+// e viene persistito in data/db.json tramite /api/db.
+
+export type StudyMode = "exam" | "knowledge";
+export type LessonKind = "theory" | "coding";
+export type LessonStatus = "todo" | "in-progress" | "done";
+export type Priority = "high" | "medium" | "low";
+export type MaterialKind = "material" | "past-exam" | "syllabus" | "notes";
+
+export interface Material {
+  id: string;
+  name: string;
+  kind: MaterialKind;
+  text: string;
+  addedAt: string;
+}
+
+export interface Diagram {
+  id: string;
+  title: string;
+  /** Sorgente Mermaid */
+  mermaid: string;
+  caption: string;
+  variant: "standard" | "simplified" | "alternative" | "custom";
+  createdAt: string;
+}
+
+export interface CodingExercise {
+  prompt: string;
+  language: string;
+  starterCode: string;
+  examples: string;
+  /** Soluzione di riferimento: mostrata solo su richiesta esplicita. */
+  referenceSolution?: string;
+}
+
+export interface LessonContent {
+  markdown: string;
+  keyPoints: string[];
+  diagrams: Diagram[];
+  exercise?: CodingExercise;
+  generatedAt: string;
+}
+
+export type IssueSeverity = "error" | "warning" | "info";
+
+export interface CodeIssue {
+  startLine: number;
+  endLine: number;
+  severity: IssueSeverity;
+  title: string;
+  message: string;
+  hint: string;
+}
+
+export interface CodeReview {
+  verdict: "correct" | "partial" | "wrong";
+  summary: string;
+  issues: CodeIssue[];
+  /** Presente solo se l'utente l'ha chiesta. */
+  solution?: string;
+  reviewedCode: string;
+  createdAt: string;
+}
+
+export interface CodeState {
+  language: string;
+  code: string;
+  reviews: CodeReview[];
+}
+
+export interface Lesson {
+  id: string;
+  title: string;
+  summary: string;
+  kind: LessonKind;
+  priority: Priority;
+  status: LessonStatus;
+  content?: LessonContent;
+  code?: CodeState;
+  completedAt?: string;
+}
+
+export type QuestionType = "multiple" | "short" | "open" | "code-output";
+
+export interface QuizQuestion {
+  id: string;
+  type: QuestionType;
+  prompt: string;
+  code?: string;
+  options?: string[];
+  correctIndex?: number;
+  /** Risposta di riferimento (testuale) */
+  expected: string;
+  explanation: string;
+  points: number;
+}
+
+export interface Quiz {
+  questions: QuizQuestion[];
+  passThreshold: number; // 0..1
+  generatedAt: string;
+}
+
+export interface QuestionResult {
+  questionId: string;
+  score: number; // 0..1
+  correct: boolean;
+  feedback: string;
+  gradedBy: "auto" | "ai" | "offline-heuristic";
+}
+
+export interface QuizAttempt {
+  id: string;
+  date: string;
+  answers: Record<string, string>;
+  results: QuestionResult[];
+  score: number; // 0..100
+  passed: boolean;
+}
+
+export interface Block {
+  id: string;
+  title: string;
+  description: string;
+  lessons: Lesson[];
+  quiz?: Quiz;
+  attempts: QuizAttempt[];
+}
+
+export interface TopicPriority {
+  topic: string;
+  weight: Priority;
+  reason: string;
+}
+
+export interface SubjectAnalysis {
+  summary: string;
+  priorities: TopicPriority[];
+}
+
+export interface Subject {
+  id: string;
+  name: string;
+  description: string;
+  mode: StudyMode;
+  examDate?: string;
+  materials: Material[];
+  analysis?: SubjectAnalysis;
+  blocks: Block[];
+  createdAt: string;
+}
+
+export type AIProvider = "local" | "claude-code" | "anthropic" | "off";
+
+export interface AISettings {
+  provider: AIProvider;
+  localBaseUrl: string;
+  localModel: string;
+  /** Comando/percorso della CLI di Claude Code (usa il login dell'abbonamento) */
+  claudeCodePath: string;
+  /** Alias o nome completo del modello: sonnet, opus, haiku, ... */
+  claudeCodeModel: string;
+  anthropicApiKey: string;
+  anthropicModel: string;
+  temperature: number;
+  maxTokens: number;
+  /** Quanti caratteri di materiale includere al massimo nei prompt */
+  maxContextChars: number;
+}
+
+export interface Database {
+  version: 1;
+  subjects: Subject[];
+  settings: AISettings;
+}
+
+export const DEFAULT_SETTINGS: AISettings = {
+  provider: "local",
+  localBaseUrl: "http://localhost:1234/v1",
+  localModel: "",
+  claudeCodePath: "claude",
+  claudeCodeModel: "sonnet",
+  anthropicApiKey: "",
+  anthropicModel: "claude-sonnet-5-5",
+  temperature: 0.4,
+  maxTokens: 4096,
+  maxContextChars: 12000,
+};
+
+export const MATERIAL_KIND_LABEL: Record<MaterialKind, string> = {
+  material: "Materiale / dispense",
+  "past-exam": "Testi d'esame passati",
+  syllabus: "Programma del corso",
+  notes: "Appunti",
+};
+
+export const LANGUAGES = [
+  "python",
+  "javascript",
+  "typescript",
+  "java",
+  "c",
+  "cpp",
+  "rust",
+  "sql",
+] as const;

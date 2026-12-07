@@ -1,0 +1,78 @@
+@import "tailwindcss";
+@plugin "@tailwindcss/typography";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", ui-monospace, Consolas, monospace;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  @apply bg-zinc-950 text-zinc-100 antialiased;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  @apply rounded-full bg-zinc-800;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* ---------- Evidenziazione errori nel mini-IDE ---------- */
+.cm-issue-line-error {
+  background-color: rgb(239 68 68 / 0.16) !important;
+  box-shadow: inset 3px 0 0 rgb(239 68 68);
+}
+.cm-issue-line-warning {
+  background-color: rgb(245 158 11 / 0.14) !important;
+  box-shadow: inset 3px 0 0 rgb(245 158 11);
+}
+.cm-issue-line-info {
+  background-color: rgb(56 189 248 / 0.12) !important;
+  box-shadow: inset 3px 0 0 rgb(56 189 248);
+}
+.cm-issue-line-active {
+  outline: 1px solid rgb(255 255 255 / 0.35);
+}
+.cm-issue-comment {
+  margin-left: 1.5rem;
+  padding: 0 0.5rem;
+  border-radius: 0.25rem;
+  font-size: 0.75rem;
+  font-family: var(--font-sans);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.cm-issue-comment-error {
+  color: rgb(254 202 202);
+  background: rgb(127 29 29 / 0.7);
+}
+.cm-issue-comment-warning {
+  color: rgb(254 243 199);
+  background: rgb(120 53 15 / 0.7);
+}
+.cm-issue-comment-info {
+  color: rgb(224 242 254);
+  background: rgb(12 74 110 / 0.7);
+}
+.cm-gutter-issue {
+  font-size: 0.7rem;
+  line-height: inherit;
+  padding: 0 2px;
+}
+
+/* ---------- Diagrammi Mermaid ---------- */
+.mermaid-host svg {
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+  display: block;
+}

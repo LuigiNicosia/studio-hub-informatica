@@ -1,0 +1,71 @@
+import type { Block, Subject } from "./types";
+
+/** Un esamino superato "vale" come QUIZ_WEIGHT lezioni nel calcolo dell'avanzamento. */
+export const QUIZ_WEIGHT = 2;
+
+export interface BlockProgress {
+  lessonsDone: number;
+  lessonsTotal: number;
+  quizPassed: boolean;
+  bestScore: number | null;
+  percent: number;
+}
+
+export interface SubjectProgress {
+  lessonsDone: number;
+  lessonsTotal: number;
+  quizzesPassed: number;
+  quizzesTotal: number;
+  percent: number;
+}
+
+export function blockProgress(block: Block): BlockProgress {
+  const lessonsTotal = block.lessons.length;
+  const lessonsDone = block.lessons.filter((l) => l.status === "done").length;
+  const quizPassed = block.attempts.some((a) => a.passed);
+  const bestScore = block.attempts.length
+    ? Math.max(...block.attempts.map((a) => a.score))
+    : null;
+  const units = lessonsTotal + QUIZ_WEIGHT;
+  const done = lessonsDone + (quizPassed ? QUIZ_WEIGHT : 0);
+  return {
+    lessonsDone,
+    lessonsTotal,
+    quizPassed,
+    bestScore,
+    percent: units === 0 ? 0 : Math.round((done / units) * 100),
+  };
+}
+
+export function subjectProgress(subject: Subject): SubjectProgress {
+  let lessonsDone = 0;
+  let lessonsTotal = 0;
+  let quizzesPassed = 0;
+  for (const b of subject.blocks) {
+    const p = blockProgress(b);
+    lessonsDone += p.lessonsDone;
+    lessonsTotal += p.lessonsTotal;
+    if (p.quizPassed) quizzesPassed++;
+  }
+  const quizzesTotal = subject.blocks.length;
+  const units = lessonsTotal + quizzesTotal * QUIZ_WEIGHT;
+  const done = lessonsDone + quizzesPassed * QUIZ_WEIGHT;
+  return {
+    lessonsDone,
+    lessonsTotal,
+    quizzesPassed,
+    quizzesTotal,
+    percent: units === 0 ? 0 : Math.round((done / units) * 100),
+  };
+}
+
+/** Prima lezione non completata (in ordine), utile per "Riprendi da qui". */
+export function nextLesson(subject: Subject) {
+  for (const b of subject.blocks) {
+    for (const l of b.lessons) {
+      if (l.status !== "done") return { block: b, lesson: l };
+    }
+    if (!b.attempts.some((a) => a.passed)) return { block: b, lesson: null };
+  }
+  return null;
+}
