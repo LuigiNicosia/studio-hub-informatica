@@ -37,6 +37,27 @@ Il pallino in basso nella sidebar mostra lo stato del motore AI; viene ricontrol
 Senza AI puoi comunque sfogliare materie e lezioni, vedere i diagrammi salvati, usare l'editor e svolgere gli esamini
 già generati (scelta multipla e output di codice si correggono in automatico, le risposte aperte con una stima offline).
 
+## Strumenti di studio
+
+- **Calendario verso l'esame** (`/subject/<id>/calendar`): imposti la data e il lavoro rimasto (lezioni pesate per
+  priorità, esamini, simulazione) viene distribuito sui giorni che mancano, partendo da oggi. La vigilia è riservata al
+  ripasso generale, la simulazione cade qualche giorno prima, i giorni liberi vanno alle flashcard. Il piano si
+  ricalcola ogni giorno: se resti indietro o vai avanti si adatta. Il piano di oggi ("Oggi fai questo") si fissa alla
+  prima apertura della giornata, così vedi i task spuntarsi. Giorni di riposo configurabili nelle Impostazioni.
+- **Simulazione d'esame** (`/subject/<id>/exam`): prova completa a tempo nello stile del professore (dagli esami
+  passati caricati), oppure composta offline dagli esamini già generati. Il conto alla rovescia sopravvive al refresh,
+  le risposte si salvano mentre scrivi e allo scadere la prova viene consegnata da sola. Voto in trentesimi (≥ 18 superato).
+- **Flashcard con ripasso a intervalli** (SM-2, come Anki): schede dalle lezioni (con l'AI o "a completamento" dai punti
+  chiave, offline), manuali, e create **automaticamente dagli errori** negli esamini e nelle simulazioni. Con la data
+  d'esame impostata nessuna scheda viene rimandata oltre la vigilia. *Ripasso di oggi* raccoglie le schede di tutte le materie.
+- **Timer di studio**:
+  - *lezioni teoriche* → **pomodoro** a durata fissa (default 25/5, pausa lunga di 15 ogni 4), dal pulsante in basso a destra;
+  - *lezioni pratiche* → il timer parte da solo quando apri l'esercitazione e, quando segni la lezione come completata,
+    **impone una pausa calcolata**: 1 minuto ogni 5 di lavoro concentrato (metodo Flowtime, minimo 5), più minuti per
+    lezioni ad alta priorità, molti tentativi di correzione e molte ore di studio già fatte nella giornata (massimo 30).
+  - Durante la pausa lo schermo è bloccato da un overlay con il conto alla rovescia (saltabile solo se lo abiliti nelle
+    Impostazioni). I minuti studiati si registrano per materia e giorno.
+
 Al primo avvio trovi due **materie demo** complete (ASD in modalità Esame, Reti in modalità Conoscenza) per provare tutto subito.
 
 ## Architettura
@@ -89,14 +110,19 @@ src/
   app/
     page.tsx                          Dashboard avanzamento
     new/page.tsx                      Creazione materia (upload, modalità, piano AI o manuale)
-    settings/page.tsx                 Provider AI, test connessione, backup/import
+    settings/page.tsx                 Provider AI, timer e calendario, backup/import
+    review/page.tsx                   Ripasso flashcard di tutte le materie
     subject/[id]/page.tsx             Panoramica materia, priorità, blocchi
     subject/[id]/lesson/[lessonId]/   Lezione: teoria (diagrammi) o programmazione (split view)
     subject/[id]/quiz/[blockId]/      Esamino di fine blocco + storico
+    subject/[id]/calendar/            Calendario verso l'esame
+    subject/[id]/exam/                Simulazione d'esame a tempo
+    subject/[id]/flashcards/          Flashcard: ripasso, creazione, elenco
     api/{db,ai,ai/status,extract}/    Route handler server
-  components/                         Sidebar, CodingView, TheoryView, DiagramPanel, CodeEditor, …
+  components/                         Sidebar, CodingView, TheoryView, StudyTimer, TodayPlan, FlashcardSession, …
   lib/
     types.ts  store.ts  progress.ts  retrieval.ts  seed.ts  utils.ts
+    schedule.ts (calendario)  srs.ts (flashcard)  pomodoro.ts (timer)  dates.ts
     ai/{client,prompts,schemas,json}.ts
     server/{llm,db}.ts
 data/db.json                          creato al primo avvio (escluso da git)
@@ -106,6 +132,7 @@ data/db.json                          creato al primo avvio (escluso da git)
 
 - `Ctrl+Invio` — invia il codice in correzione
 - `Ctrl+B` — mostra/nascondi la lezione nella vista programmazione
+- Flashcard: `Spazio` gira la scheda, `1`-`4` = Di nuovo / Difficile / Bene / Facile
 
 ## Note
 
