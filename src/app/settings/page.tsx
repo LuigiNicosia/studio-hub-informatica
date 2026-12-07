@@ -31,6 +31,7 @@ export default function SettingsPage() {
   const replaceAll = useStore((s) => s.replaceAll);
   const subjects = useStore((s) => s.subjects);
   const prefs = useStore((s) => s.prefs);
+  const languages = useStore((s) => s.languages);
   const updatePrefs = useStore((s) => s.updatePrefs);
 
   const [form, setForm] = useState<AISettings>(settings);
@@ -73,7 +74,7 @@ export default function SettingsPage() {
   }
 
   function exportData() {
-    const db: Database = { version: 1, subjects, settings: { ...settings, anthropicApiKey: "" }, prefs };
+    const db: Database = { version: 1, subjects, settings: { ...settings, anthropicApiKey: "" }, prefs, languages };
     const blob = new Blob([JSON.stringify(db, null, 2)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -92,6 +93,7 @@ export default function SettingsPage() {
         subjects: db.subjects,
         settings: { ...settings, ...(db.settings ?? {}), anthropicApiKey: settings.anthropicApiKey },
         prefs: { ...prefs, ...(db.prefs ?? {}) },
+        languages: Array.isArray(db.languages) ? db.languages : languages,
       });
     } catch (err) {
       setError(`Importazione fallita: ${(err as Error).message}`);

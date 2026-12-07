@@ -22,7 +22,16 @@ export async function PUT(req: Request) {
   if (!body || !Array.isArray(body.subjects) || typeof body.settings !== "object") {
     return NextResponse.json({ error: "Struttura database non valida" }, { status: 400 });
   }
-  await writeDb({ version: 1, subjects: body.subjects, settings: body.settings, prefs: { ...DEFAULT_PREFS, ...(body.prefs ?? {}) } });
+  // Un client vecchio (scheda aperta prima dell'aggiornamento) non manda i
+  // linguaggi: in quel caso si conservano quelli già salvati.
+  const languages = Array.isArray(body.languages) ? body.languages : (await readDb()).languages;
+  await writeDb({
+    version: 1,
+    subjects: body.subjects,
+    settings: body.settings,
+    prefs: { ...DEFAULT_PREFS, ...(body.prefs ?? {}) },
+    languages,
+  });
   return NextResponse.json({ ok: true });
 }
 

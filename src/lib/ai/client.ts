@@ -17,6 +17,9 @@ import type {
   StudyMode,
   Subject,
   Material,
+  Drill,
+  LangTopic,
+  LanguageTrack,
 } from "../types";
 import { MATERIAL_KIND_LABEL } from "../types";
 import { nowIso, truncate, uid } from "../utils";
@@ -36,6 +39,11 @@ import {
   quizPrompt,
   reviewPrompt,
   tutorSystem,
+  languageSystem,
+  languageSetupPrompt,
+  cheatSheetPrompt,
+  drillsPrompt,
+  languageCardsPrompt,
 } from "./prompts";
 import {
   DiagramSchema,
@@ -45,6 +53,9 @@ import {
   PlanSchema,
   QuizSchema,
   ReviewSchema,
+  LanguageSetupSchema,
+  SheetSchema,
+  DrillsSchema,
   type PlanResult,
   type QuizResult,
 } from "./schemas";
@@ -534,4 +545,112 @@ export async function gradeQuiz(
   }
 
   return { results: quiz.questions.map((q) => results.get(q.id)!), aiUsed, aiError };
+}
+
+// ---------- Ripasso linguaggi ----------
+
+/** Argomenti del ripasso + test di partenza (2 domande per argomento). */
+export async function setupLanguageTrack(
+  settings: AISettings,
+  label: string,
+  lessons: string[],
+  baseTopics: string[],
+): Promise<{ topics: LangTopic[]; diagnostic: NonNullable<LanguageTrack["diagnostic"]> }> {
+  const r = await callJson(settings, languageSystem(label), languageSetupPrompt({ language: label, lessons, baseTopics }), LanguageSetupSchema);
+  const topics: LangTopic[] = [];
+  const questions: QuizQuestion[] = [];
+  const topicOf: Record<string, string> = {};
+  for (const t of r.topics) {
+    const topic: LangTopic = { id: uid("t"), title: t.title.trim(), mastery: 0, assessed: false };
+    topics.push(topic);
+    for (const q of toQuizQuestions(t.questions).slice(0, 2)) {
+      questions.push(q);
+      topicOf[q.id] = topic.id;
+    }
+  }
+  return { topics, diagnostic: { questions, topicOf } };
+}
+
+export async function generateCheatSheet(settings: AISettings, label: string, topic: LangTopic): Promise<string> {
+  const r = await callJson(
+    settings,
+    languageSystem(label),
+    cheatSheetPrompt({ language: label, topic: topic.title, weak: topic.assessed && topic.mastery < 40 }),
+    SheetSchema,
+  );
+  return r.markdown;
+}
+
+export async function generateDrills(
+  settings: AISettings,
+  track: LanguageTrack,
+  label: string,
+  topics: { topic: LangTopic; level: 1 | 2 | 3 }[],
+  count: number,
+): Promise<Drill[]> {
+  const r = await callJson(
+    settings,
+    languageSystem(label),
+    drillsPrompt({
+      language: label,
+      topics: topics.map(({ topic, level }) => ({ id: topic.id, title: topic.title, level })),
+      count,
+      avoid: track.drills.map((d) => d.prompt.slice(0, 100)),
+    }),
+    DrillsSchema,
+  );
+  const byId = new Map(topics.map((t) => [t.topic.id, t]));
+  return r.drills.map((d, i) => {
+    // se il modello sbaglia l'id dell'argomento, si assegna a rotazione
+    const t = byId.get(d.topic) ?? topics[i % topics.length];
+    return {
+      id: uid("drill"),
+      topicId: t.topic.id,
+      kind: d.kind,
+      level: t.level,
+      prompt: d.prompt,
+      code: d.code ?? "",
+      expected: d.expected,
+      explanation: d.explanation,
+      targetSec: Math.round(d.targetSec),
+      createdAt: nowIso(),
+    };
+  });
+}
+
+/** Correzione di un esercizio "write"/"fix" con lo stesso revisore delle lezioni pratiche. */
+export async function reviewDrill(settings: AISettings, drill: Drill, language: string, code: string): Promise<CodeReview> {
+  const pseudoLesson: Lesson = {
+    id: drill.id,
+    title: drill.kind === "fix" ? "Correggi il bug" : "Esercizio lampo",
+    summary: drill.prompt,
+    kind: "coding",
+    priority: "medium",
+    status: "in-progress",
+    content: {
+      markdown: "",
+      keyPoints: [],
+      diagrams: [],
+      generatedAt: drill.createdAt,
+      exercise: {
+        prompt: drill.kind === "fix" ? `${drill.prompt}\n(Il codice di partenza contiene un bug da correggere.)` : drill.prompt,
+        language,
+        starterCode: drill.code,
+        examples: "",
+      },
+    },
+  };
+  return reviewCode(settings, "exam", pseudoLesson, language, code, false);
+}
+
+export async function generateLanguageFlashcards(
+  settings: AISettings,
+  label: string,
+  topic: LangTopic,
+): Promise<Flashcard[]> {
+  if (!topic.sheet) return [];
+  const r = await callJson(settings, languageSystem(label), languageCardsPrompt({ language: label, topic: topic.title, sheet: topic.sheet }), FlashcardsSchema);
+  return r.cards
+    .filter((c) => c.front.trim() && c.back.trim())
+    .map((c) => newCard({ front: c.front, back: c.back, code: c.code ?? undefined, source: "lesson", sourceRef: topic.id, lessonTitle: `${label} · ${topic.title}` }));
 }

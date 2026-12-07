@@ -275,11 +275,72 @@ export interface AISettings {
   maxContextChars: number;
 }
 
+// ---------- Ripasso linguaggi ----------
+
+/** Tipo di esercizio lampo: scrivere codice, prevedere l'output, correggere un bug */
+export type DrillKind = "write" | "predict" | "fix";
+
+export interface LangTopic {
+  id: string;
+  title: string;
+  /** Padronanza stimata 0..100 */
+  mastery: number;
+  /** true quando la padronanza è stata misurata (test, autovalutazione o esercizi) */
+  assessed: boolean;
+  /** Scheda lampo in Markdown */
+  sheet?: string;
+  sheetAt?: string;
+}
+
+export interface Drill {
+  id: string;
+  topicId: string;
+  kind: DrillKind;
+  level: 1 | 2 | 3;
+  prompt: string;
+  /** write: codice di partenza · predict: snippet da eseguire a mente · fix: codice con il bug */
+  code: string;
+  /** predict: output esatto · write/fix: soluzione di riferimento */
+  expected: string;
+  explanation: string;
+  /** Tempo obiettivo in secondi */
+  targetSec: number;
+  createdAt: string;
+}
+
+export interface DrillAttempt {
+  drillId: string;
+  topicId: string;
+  date: string;
+  score: number; // 0..1
+  timeSec: number;
+  targetSec: number;
+}
+
+export interface LanguageTrack {
+  id: string;
+  /** Chiave normalizzata: c, cpp, java, python, javascript, … */
+  language: string;
+  createdAt: string;
+  topics: LangTopic[];
+  diagnostic?: {
+    questions: QuizQuestion[];
+    topicOf: Record<string, string>;
+    done?: { date: string; score: number };
+  };
+  drills: Drill[];
+  attempts: DrillAttempt[];
+  flashcards?: Flashcard[];
+  /** Minuti di pratica per giorno */
+  studyMinutes?: Record<string, number>;
+}
+
 export interface Database {
   version: 1;
   subjects: Subject[];
   settings: AISettings;
   prefs: StudyPrefs;
+  languages: LanguageTrack[];
 }
 
 export const DEFAULT_SETTINGS: AISettings = {

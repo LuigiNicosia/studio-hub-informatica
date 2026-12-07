@@ -137,6 +137,8 @@ export interface PracticalBreakInput {
   lesson?: Lesson;
   /** Minuti di concentrazione già fatti oggi prima di questa sessione */
   focusTodayBefore: number;
+  /** Sessione di esercizi: quanti sbagliati sul totale */
+  drills?: { wrong: number; total: number };
 }
 
 /**
@@ -145,7 +147,7 @@ export interface PracticalBreakInput {
  * alla fatica: lezioni ad alta priorità, molti tentativi di correzione o codice
  * con errori gravi, e il carico già accumulato nella giornata.
  */
-export function practicalBreak({ focusMin, lesson, focusTodayBefore }: PracticalBreakInput): { minutes: number; reasons: string[] } {
+export function practicalBreak({ focusMin, lesson, focusTodayBefore, drills }: PracticalBreakInput): { minutes: number; reasons: string[] } {
   const reasons: string[] = [];
   const base = Math.round(focusMin / 5);
   let minutes = Math.max(5, base);
@@ -166,6 +168,10 @@ export function practicalBreak({ focusMin, lesson, focusTodayBefore }: Practical
   } else if (reviews.some((r) => r.verdict === "wrong")) {
     minutes += 2;
     reasons.push("+2 min: hai affrontato errori impegnativi");
+  }
+  if (drills && drills.total >= 3 && drills.wrong / drills.total >= 0.5) {
+    minutes += 2;
+    reasons.push(`+2 min: ${drills.wrong} esercizi su ${drills.total} non riusciti, sforzo mentale alto`);
   }
   const total = focusTodayBefore + focusMin;
   if (total >= 180) {

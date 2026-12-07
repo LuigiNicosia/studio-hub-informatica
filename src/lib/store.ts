@@ -11,6 +11,7 @@ import {
   type Lesson,
   type QuizAttempt,
   type Flashcard,
+  type LanguageTrack,
   type Subject,
 } from "./types";
 import { nowIso } from "./utils";
@@ -37,7 +38,7 @@ interface StoreState {
   load: () => Promise<void>;
   refreshAIStatus: (override?: AISettings) => Promise<AIStatusState>;
   updateSettings: (patch: Partial<AISettings>) => void;
-  replaceAll: (db: Pick<Database, "subjects" | "settings"> & { prefs?: StudyPrefs }) => void;
+  replaceAll: (db: Pick<Database, "subjects" | "settings"> & { prefs?: StudyPrefs; languages?: LanguageTrack[] }) => void;
   prefs: StudyPrefs;
   updatePrefs: (patch: Partial<StudyPrefs>) => void;
 
@@ -48,9 +49,15 @@ interface StoreState {
   updateLesson: (subjectId: string, lessonId: string, fn: (l: Lesson) => Lesson) => void;
   setLessonStatus: (subjectId: string, lessonId: string, status: Lesson["status"]) => void;
   addAttempt: (subjectId: string, blockId: string, attempt: QuizAttempt) => void;
-  addFlashcards: (subjectId: string, cards: Flashcard[]) => void;
-  updateFlashcard: (subjectId: string, card: Flashcard) => void;
-  removeFlashcard: (subjectId: string, cardId: string) => void;
+  /** ownerId: id di una materia o di un percorso di ripasso linguaggio */
+  addFlashcards: (ownerId: string, cards: Flashcard[]) => void;
+  updateFlashcard: (ownerId: string, card: Flashcard) => void;
+  removeFlashcard: (ownerId: string, cardId: string) => void;
+
+  languages: LanguageTrack[];
+  addLanguage: (t: LanguageTrack) => void;
+  updateLanguage: (id: string, fn: (t: LanguageTrack) => LanguageTrack) => void;
+  deleteLanguage: (id: string) => void;
 }
 
 // ---------- helper immutabili ----------
@@ -70,7 +77,7 @@ function mapLessonInSubject(s: Subject, lessonId: string, fn: (l: Lesson) => Les
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 
 function snapshot(state: StoreState): Database {
-  return { version: 1, subjects: state.subjects, settings: state.settings, prefs: state.prefs };
+  return { version: 1, subjects: state.subjects, settings: state.settings, prefs: state.prefs, languages: state.languages };
 }
 
 async function persist(get: () => StoreState, set: (p: Partial<StoreState>) => void) {
@@ -104,6 +111,15 @@ export const useStore = create<StoreState>()((set, get) => {
     scheduleSave();
   };
 
+  /** Le flashcard possono stare in una materia o in un percorso linguaggio. */
+  const updateDeck = (ownerId: string, fn: (cards: Flashcard[]) => Flashcard[]) => {
+    if (get().subjects.some((x) => x.id === ownerId)) {
+      get().updateSubject(ownerId, (s) => ({ ...s, flashcards: fn(s.flashcards ?? []) }));
+    } else {
+      get().updateLanguage(ownerId, (t) => ({ ...t, flashcards: fn(t.flashcards ?? []) }));
+    }
+  };
+
   if (typeof window !== "undefined") {
     window.addEventListener("beforeunload", () => {
       if (saveTimer && get().loaded) {
@@ -120,6 +136,7 @@ export const useStore = create<StoreState>()((set, get) => {
     subjects: [],
     settings: DEFAULT_SETTINGS,
     prefs: DEFAULT_PREFS,
+    languages: [],
     ai: { checked: false, checking: false, online: false, message: "Verifica del motore AI…" },
 
     async load() {
@@ -131,6 +148,7 @@ export const useStore = create<StoreState>()((set, get) => {
           subjects: db.subjects,
           settings: { ...DEFAULT_SETTINGS, ...db.settings },
           prefs: { ...DEFAULT_PREFS, ...(db.prefs ?? {}) },
+          languages: db.languages ?? [],
           loaded: true,
           loadError: null,
         });
@@ -169,7 +187,12 @@ export const useStore = create<StoreState>()((set, get) => {
     },
 
     replaceAll(db) {
-      commit((s) => ({ subjects: db.subjects, settings: { ...DEFAULT_SETTINGS, ...db.settings }, prefs: { ...DEFAULT_PREFS, ...(db.prefs ?? s.prefs) } }));
+      commit((s) => ({
+        subjects: db.subjects,
+        settings: { ...DEFAULT_SETTINGS, ...db.settings },
+        prefs: { ...DEFAULT_PREFS, ...(db.prefs ?? s.prefs) },
+        languages: db.languages ?? s.languages,
+      }));
     },
 
     addSubject(subject) {
@@ -207,20 +230,29 @@ export const useStore = create<StoreState>()((set, get) => {
       get().updateBlock(subjectId, blockId, (b) => ({ ...b, attempts: [...b.attempts, attempt] }));
     },
 
-    addFlashcards(subjectId, cards) {
+    addFlashcards(ownerId, cards) {
       if (!cards.length) return;
-      get().updateSubject(subjectId, (s) => ({ ...s, flashcards: [...(s.flashcards ?? []), ...cards] }));
+      updateDeck(ownerId, (list) => [...list, ...cards]);
     },
 
-    updateFlashcard(subjectId, card) {
-      get().updateSubject(subjectId, (s) => ({
-        ...s,
-        flashcards: (s.flashcards ?? []).map((c) => (c.id === card.id ? card : c)),
-      }));
+    updateFlashcard(ownerId, card) {
+      updateDeck(ownerId, (list) => list.map((c) => (c.id === card.id ? card : c)));
     },
 
-    removeFlashcard(subjectId, cardId) {
-      get().updateSubject(subjectId, (s) => ({ ...s, flashcards: (s.flashcards ?? []).filter((c) => c.id !== cardId) }));
+    removeFlashcard(ownerId, cardId) {
+      updateDeck(ownerId, (list) => list.filter((c) => c.id !== cardId));
+    },
+
+    addLanguage(track) {
+      commit((s) => ({ languages: [...s.languages, track] }));
+    },
+
+    updateLanguage(id, fn) {
+      commit((s) => ({ languages: s.languages.map((t) => (t.id === id ? fn(t) : t)) }));
+    },
+
+    deleteLanguage(id) {
+      commit((s) => ({ languages: s.languages.filter((t) => t.id !== id) }));
     },
   };
 });

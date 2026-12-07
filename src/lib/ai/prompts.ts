@@ -347,3 +347,90 @@ Risposta studente: ${it.answer.trim() || "(nessuna risposta)"}`,
 Schema JSON richiesto:
 { "results": [ { "id": "id della domanda", "score": 0.0, "feedback": "string" } ] }`;
 }
+
+// ---------- Ripasso linguaggi ----------
+
+export function languageSystem(language: string): string {
+  return `Sei un docente universitario di programmazione e un ingegnere software senior esperto di ${language}.
+Lo studente ha GIÀ studiato ${language} ma non lo usa da un po': deve tornare a padroneggiarlo nel minor tempo possibile.
+Niente introduzioni da principiante: vai dritto a sintassi esatta, idiomi, trappole ed errori tipici, con esempi minimi e corretti.
+${JSON_RULES}`;
+}
+
+export function languageSetupPrompt(input: { language: string; lessons: string[]; baseTopics: string[] }): string {
+  return `Prepara il percorso di RIPASSO di ${input.language} per uno studente universitario di Informatica.
+
+${input.lessons.length ? `Lezioni pratiche che ha studiato con questo linguaggio (il ripasso deve coprirle):\n- ${input.lessons.slice(0, 40).join("\n- ")}` : "Non ci sono lezioni registrate: copri il programma tipico di un corso universitario."}
+
+Argomenti tipici di riferimento (adattali, uniscili o aggiungine): ${input.baseTopics.join("; ")}.
+
+1. Elenca 8-12 ARGOMENTI che coprano tutto il linguaggio come usato nel corso, dal più fondamentale al più avanzato.
+2. Per OGNI argomento crea 2 domande di TEST DI PARTENZA veloci (30-60 secondi l'una) che rivelino se lo studente lo ricorda davvero:
+   - preferisci "code-output" (snippet breve in "code", "expected" = output ESATTO) e "multiple" (4 opzioni, "correctIndex" 0-based);
+   - usa "short" per sintassi precisa (es. "come si dichiara un puntatore a funzione…"); niente domande aperte lunghe;
+   - "explanation" spiega in una frase la regola da ricordare.
+
+Schema JSON richiesto:
+{ "topics": [ { "title": "string", "questions": [ { "type": "code-output|multiple|short", "prompt": "string", "code": null, "options": ["a","b","c","d"], "correctIndex": 0, "expected": "string", "explanation": "string", "points": 1 } ] } ] }`;
+}
+
+export function cheatSheetPrompt(input: { language: string; topic: string; weak: boolean }): string {
+  return `Scrivi la SCHEDA LAMPO di ripasso di ${input.language} sull'argomento "${input.topic}": si deve leggere in 5 minuti e
+rimettere lo studente in grado di scrivere codice corretto subito.
+
+Struttura (Markdown, titoli ###):
+### Sintassi essenziale
+Gli snippet minimi e completi da sapere a memoria, in blocchi \`\`\`${input.language.toLowerCase()} con commenti brevi.
+### Idiomi
+Il modo "giusto" di farlo in ${input.language} (2-4 punti con mini esempio).
+### Trappole
+Gli errori più comuni e come evitarli (codice sbagliato → codice giusto).
+### Da ricordare
+3-6 punti secchi (complessità, regole del linguaggio, cosa succede in memoria se pertinente).
+${input.weak ? "Lo studente su questo argomento è DEBOLE: sii più esplicito sui passaggi, senza diventare prolisso." : "Lo studente lo ricorda in parte: privilegia i dettagli che si dimenticano e le trappole."}
+
+Schema JSON richiesto:
+{ "markdown": "string" }`;
+}
+
+export function drillsPrompt(input: {
+  language: string;
+  topics: { id: string; title: string; level: 1 | 2 | 3 }[];
+  count: number;
+  avoid: string[];
+}): string {
+  const levelText = { 1: "base", 2: "intermedio", 3: "avanzato" } as const;
+  return `Crea ${input.count} ESERCIZI LAMPO di ${input.language} per allenare velocità e precisione.
+
+Argomenti (id → titolo, livello richiesto):
+${input.topics.map((t) => `- ${t.id} → ${t.title} (livello ${levelText[t.level]})`).join("\n")}
+Distribuisci gli esercizi tra gli argomenti; in "topic" metti l'id dell'argomento.
+
+Mescola tre tipi:
+- "write": scrivere una funzione/frammento breve. "code" = codice di partenza (firma, include/import, main di prova), "expected" = soluzione di riferimento completa;
+- "predict": prevedere l'output. "code" = programma COMPLETO e deterministico di 5-20 righe, "expected" = output ESATTO (stesse righe e spazi);
+- "fix": "code" = programma con UN bug realistico (errore tipico del linguaggio), "prompt" descrive il comportamento atteso, "expected" = codice corretto completo.
+Regole:
+- esercizi brevi e concreti (niente progetti), risolvibili in 1-8 minuti; "targetSec" = secondi che servono a uno studente che padroneggia il linguaggio;
+- livello base = sintassi e costrutti singoli; intermedio = combinare costrutti, casi limite; avanzato = idiomi, memoria/prestazioni, trappole sottili;
+- "explanation" = la regola del linguaggio da ricordare (1-3 frasi);
+- codice corretto, compilabile, senza dipendenze esterne.
+${input.avoid.length ? `Non ripetere questi esercizi già fatti:\n- ${input.avoid.slice(-15).join("\n- ")}` : ""}
+
+Schema JSON richiesto:
+{ "drills": [ { "topic": "id", "kind": "write|predict|fix", "prompt": "string", "code": "string", "expected": "string", "explanation": "string", "targetSec": 180 } ] }`;
+}
+
+export function languageCardsPrompt(input: { language: string; topic: string; sheet: string }): string {
+  return `Crea FLASHCARD per ripassare ${input.language} sull'argomento "${input.topic}", partendo da questa scheda:
+
+${input.sheet}
+
+Regole:
+- 6-10 schede, UN concetto per scheda: sintassi esatta, comportamento di un costrutto, trappole, "cosa stampa…";
+- fronte = domanda che obbliga a RICORDARE (non a riconoscere); se serve uno snippet mettilo in "code";
+- retro breve e preciso, con la sintassi corretta.
+
+Schema JSON richiesto:
+{ "cards": [ { "front": "domanda", "back": "risposta", "code": null } ] }`;
+}

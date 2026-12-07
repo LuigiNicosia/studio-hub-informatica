@@ -12,7 +12,7 @@ const DB_FILE = path.join(DATA_DIR, "db.json");
 const BACKUP_FILE = path.join(DATA_DIR, "db.backup.json");
 
 function initialDb(): Database {
-  return { version: 1, subjects: seedSubjects(), settings: { ...DEFAULT_SETTINGS }, prefs: { ...DEFAULT_PREFS } };
+  return { version: 1, subjects: seedSubjects(), settings: { ...DEFAULT_SETTINGS }, prefs: { ...DEFAULT_PREFS }, languages: [] };
 }
 
 export async function readDb(): Promise<Database> {
@@ -24,6 +24,7 @@ export async function readDb(): Promise<Database> {
       subjects: Array.isArray(parsed.subjects) ? parsed.subjects : [],
       settings: { ...DEFAULT_SETTINGS, ...(parsed.settings ?? {}) },
       prefs: { ...DEFAULT_PREFS, ...(parsed.prefs ?? {}) },
+      languages: Array.isArray(parsed.languages) ? parsed.languages : [],
     };
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === "ENOENT") {

@@ -119,3 +119,32 @@ export const FlashcardsSchema = z.object({
     )
     .min(1),
 });
+
+export const LanguageSetupSchema = z.object({
+  topics: z
+    .array(
+      z.object({
+        title: z.string().min(1),
+        questions: QuizSchema.shape.questions.catch([]),
+      }),
+    )
+    .min(3),
+});
+
+export const SheetSchema = z.object({ markdown: z.string().min(20) });
+
+export const DrillsSchema = z.object({
+  drills: z
+    .array(
+      z.object({
+        topic: z.coerce.string().catch(""),
+        kind: z.enum(["write", "predict", "fix"]).catch("write"),
+        prompt: z.string().min(1),
+        code: z.string().nullish(),
+        expected: z.string().min(1),
+        explanation: z.string().catch(""),
+        targetSec: z.coerce.number().min(20).max(1800).catch(180),
+      }),
+    )
+    .min(1),
+});

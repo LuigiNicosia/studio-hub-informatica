@@ -7,6 +7,9 @@ import { useStore } from "@/lib/store";
 import { formatInterval, GRADE_LABEL, nextInterval, reviewCard, type Grade } from "@/lib/srs";
 import { todayStr } from "@/lib/dates";
 import type { Flashcard, Subject } from "@/lib/types";
+
+/** Un mazzo di schede: una materia o un percorso di ripasso linguaggio. */
+export type Deck = Pick<Subject, "id" | "name" | "examDate" | "flashcards">;
 import Markdown from "./Markdown";
 import { Badge, Button, Card } from "./ui";
 
@@ -31,7 +34,7 @@ const SOURCE_LABEL = { lesson: "lezione", "quiz-error": "errore d'esamino", manu
  * facile ricordare. Le schede sbagliate ("Di nuovo") tornano in fondo alla coda
  * finché non le ricordi.
  */
-export default function FlashcardSession({ subjects, showSubject = false }: { subjects: Subject[]; showSubject?: boolean }) {
+export default function FlashcardSession({ subjects, showSubject = false }: { subjects: Deck[]; showSubject?: boolean }) {
   const updateFlashcard = useStore((s) => s.updateFlashcard);
   const today = useMemo(() => todayStr(), []);
 
