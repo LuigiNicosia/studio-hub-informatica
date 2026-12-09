@@ -60,6 +60,15 @@ già generati (scelta multipla e output di codice si correggono in automatico, l
   - Durante la pausa lo schermo è bloccato da un overlay con il conto alla rovescia (saltabile solo se lo abiliti nelle
     Impostazioni). I minuti studiati si registrano per materia e giorno.
 
+## Spiegalo tu (richiamo attivo)
+
+In ogni lezione il pulsante **Spiegalo tu** nasconde la lezione e apre un foglio bianco: scrivi con parole tue ciò che
+hai capito. Se ti blocchi puoi **sbirciare gli appunti** (le volte e il tempo vengono contati, così vedi se diventi
+autonomo). L'AI confronta il testo con la lezione e valuta la **logica**, non la forma: concetti capiti / in parte /
+mancanti / sbagliati, le frasi sbagliate citate con la correzione, cosa hai fatto bene e una **domanda di verifica** sul
+punto più debole. Gli errori diventano flashcard e lo storico dei tentativi mostra i progressi. Senza AI c'è una stima
+della copertura dei punti chiave.
+
 ## Ripasso linguaggi
 
 Per tornare padrone di un linguaggio già studiato (`/languages`). I linguaggi compaiono da soli man mano che li usi

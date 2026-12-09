@@ -89,6 +89,44 @@ export interface Lesson {
   content?: LessonContent;
   code?: CodeState;
   completedAt?: string;
+  /** "Spiegalo tu": rielaborazioni scritte dallo studente e valutate */
+  recalls?: RecallAttempt[];
+}
+
+// ---------- Spiegalo tu (richiamo attivo) ----------
+
+export type RecallStatus = "ok" | "partial" | "missing" | "wrong";
+
+export interface RecallConcept {
+  concept: string;
+  status: RecallStatus;
+  comment: string;
+}
+
+export interface RecallResult {
+  /** 0..100: quanto la spiegazione dimostra di aver capito la logica */
+  score: number;
+  summary: string;
+  concepts: RecallConcept[];
+  /** Affermazioni sbagliate, citate dal testo dello studente, con la correzione */
+  misconceptions: { quote: string; correction: string }[];
+  strengths: string[];
+  /** Domanda di verifica sul punto più debole */
+  followUp?: { question: string; expected: string };
+  gradedBy: "ai" | "offline-heuristic";
+}
+
+export interface RecallAttempt {
+  id: string;
+  date: string;
+  text: string;
+  /** Quante volte sono stati aperti gli appunti e per quanti secondi in totale */
+  peeks: number;
+  peekSec: number;
+  durationSec: number;
+  result: RecallResult;
+  followUpAnswer?: string;
+  followUpResult?: { score: number; feedback: string };
 }
 
 export type QuestionType = "multiple" | "short" | "open" | "code-output";

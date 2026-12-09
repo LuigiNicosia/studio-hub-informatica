@@ -434,3 +434,45 @@ Regole:
 Schema JSON richiesto:
 { "cards": [ { "front": "domanda", "back": "risposta", "code": null } ] }`;
 }
+
+// ---------- Spiegalo tu ----------
+
+export function recallPrompt(input: { subject: Subject; lesson: Lesson; text: string; peeks: number }): string {
+  const c = input.lesson.content;
+  return `Lo studente ha letto la lezione "${input.lesson.title}" (materia "${input.subject.name}") e poi l'ha RISCRITTA CON PAROLE SUE,
+${input.peeks === 0 ? "senza guardare gli appunti" : `guardando gli appunti ${input.peeks} ${input.peeks === 1 ? "volta" : "volte"}`}.
+Devi capire se ha davvero compreso la LOGICA, non se ha copiato la forma.
+
+LEZIONE ORIGINALE (riferimento):
+${c?.markdown ?? input.lesson.summary}
+${c?.keyPoints.length ? `\nPunti chiave:\n- ${c.keyPoints.join("\n- ")}` : ""}
+${c?.exercise ? `\nEsercizio della lezione: ${c.exercise.prompt}` : ""}
+
+RIELABORAZIONE DELLO STUDENTE:
+"""
+${input.text}
+"""
+
+Come valutare:
+- individua 4-8 CONCETTI fondamentali della lezione e per ognuno dì se lo studente lo ha spiegato correttamente ("ok"),
+  in modo incompleto o vago ("partial"), non lo ha trattato ("missing") o lo ha spiegato in modo SBAGLIATO ("wrong");
+  nel "comment" spiega in 1-2 frasi cosa manca o cosa non va, rivolgendoti allo studente con il "tu";
+- "misconceptions": ogni affermazione errata, citata ALLA LETTERA dal suo testo in "quote", con la correzione precisa;
+  non inventare errori: se non ce ne sono, lista vuota;
+- premia parole sue, esempi propri e collegamenti tra concetti; non penalizzare stile, sintassi italiana o ordine diverso;
+- ${input.subject.mode === "exam" ? "MODALITÀ ESAME: sii rigoroso su definizioni, condizioni e casi limite come farebbe il docente." : "MODALITÀ CONOSCENZA: conta soprattutto la comprensione del perché e dei collegamenti."}
+- "score" 0-100: 90+ = logica completa e corretta; 70-89 = capito con qualche lacuna; 50-69 = capito a metà; <50 = lacune gravi o errori;
+- "strengths": 1-3 cose fatte bene, concrete;
+- "followUp": UNA domanda di verifica sul punto più debole, che si risponda in 2-4 frasi ragionando (non a memoria),
+  con "expected" = la risposta di riferimento.
+
+Schema JSON richiesto:
+{
+  "score": 75,
+  "summary": "giudizio complessivo in 2-3 frasi",
+  "concepts": [ { "concept": "nome del concetto", "status": "ok|partial|missing|wrong", "comment": "string" } ],
+  "misconceptions": [ { "quote": "frase esatta dello studente", "correction": "versione corretta e perché" } ],
+  "strengths": ["string"],
+  "followUp": { "question": "string", "expected": "string" }
+}`;
+}

@@ -20,6 +20,7 @@ import type {
   Drill,
   LangTopic,
   LanguageTrack,
+  RecallResult,
 } from "../types";
 import { MATERIAL_KIND_LABEL } from "../types";
 import { nowIso, truncate, uid } from "../utils";
@@ -44,6 +45,7 @@ import {
   cheatSheetPrompt,
   drillsPrompt,
   languageCardsPrompt,
+  recallPrompt,
 } from "./prompts";
 import {
   DiagramSchema,
@@ -56,6 +58,7 @@ import {
   LanguageSetupSchema,
   SheetSchema,
   DrillsSchema,
+  RecallSchema,
   type PlanResult,
   type QuizResult,
 } from "./schemas";
@@ -653,4 +656,101 @@ export async function generateLanguageFlashcards(
   return r.cards
     .filter((c) => c.front.trim() && c.back.trim())
     .map((c) => newCard({ front: c.front, back: c.back, code: c.code ?? undefined, source: "lesson", sourceRef: topic.id, lessonTitle: `${label} · ${topic.title}` }));
+}
+
+// ---------- Spiegalo tu ----------
+
+/**
+ * Valuta la rielaborazione scritta dallo studente. Con l'AI: concetti, errori
+ * citati e domanda di verifica. Senza AI: stima della copertura dei punti chiave.
+ */
+export async function evaluateRecall(
+  settings: AISettings,
+  subject: Subject,
+  lesson: Lesson,
+  text: string,
+  peeks: number,
+  aiOnline: boolean,
+): Promise<{ result: RecallResult; aiError?: string }> {
+  let aiError: string | undefined;
+  if (aiOnline) {
+    try {
+      const r = await callJson(settings, tutorSystem(subject.mode), recallPrompt({ subject, lesson, text, peeks }), RecallSchema);
+      return {
+        result: {
+          score: Math.round(r.score),
+          summary: r.summary,
+          concepts: r.concepts,
+          misconceptions: r.misconceptions.filter((m) => m.correction.trim()),
+          strengths: r.strengths.filter(Boolean),
+          followUp: r.followUp ?? undefined,
+          gradedBy: "ai",
+        },
+      };
+    } catch (err) {
+      aiError = (err as Error).message;
+    }
+  }
+  return { result: offlineRecall(lesson, text), aiError };
+}
+
+function offlineRecall(lesson: Lesson, text: string): RecallResult {
+  const points = lesson.content?.keyPoints.length ? lesson.content.keyPoints : [lesson.summary].filter(Boolean);
+  const concepts = points.map((kp) => {
+    const sim = keywordSimilarity(text, kp);
+    const status = sim >= 0.6 ? ("ok" as const) : sim >= 0.3 ? ("partial" as const) : ("missing" as const);
+    return {
+      concept: kp,
+      status,
+      comment: status === "ok" ? "Ritrovo le idee chiave di questo punto." : status === "partial" ? "Ne parli solo in parte." : "Non lo trovo nel tuo testo.",
+    };
+  });
+  const avg = concepts.reduce((n, c) => n + (c.status === "ok" ? 1 : c.status === "partial" ? 0.5 : 0), 0) / Math.max(1, concepts.length);
+  return {
+    score: Math.round(avg * 100),
+    summary:
+      "Stima offline: controllo solo quali punti chiave compaiono nel tuo testo, non se la logica è corretta. Per una valutazione vera attiva il motore AI.",
+    concepts,
+    misconceptions: [],
+    strengths: [],
+    gradedBy: "offline-heuristic",
+  };
+}
+
+/** Corregge la risposta alla domanda di verifica (AI, con stima offline di riserva). */
+export async function gradeFollowUp(
+  settings: AISettings,
+  mode: StudyMode,
+  followUp: { question: string; expected: string },
+  answer: string,
+  aiOnline: boolean,
+): Promise<{ score: number; feedback: string }> {
+  const q: QuizQuestion = { id: "fu", type: "open", prompt: followUp.question, expected: followUp.expected, explanation: "", points: 1 };
+  const r = await gradeQuiz(settings, mode, { questions: [q], passThreshold: 0.6, generatedAt: nowIso() }, { fu: answer }, aiOnline);
+  return { score: r.results[0].score, feedback: r.results[0].feedback };
+}
+
+/** Gli errori di comprensione diventano flashcard. */
+export function cardsFromRecall(lesson: Lesson, result: RecallResult): Flashcard[] {
+  const cards = result.misconceptions.map((m, i) =>
+    newCard({
+      front: m.quote ? `Cosa c'è di sbagliato in: "${m.quote}"?` : `Correggi l'errore su "${lesson.title}"`,
+      back: m.correction,
+      source: "quiz-error",
+      sourceRef: `recall:${lesson.id}:${i}:${truncate(m.quote || m.correction, 40)}`,
+      lessonTitle: lesson.title,
+    }),
+  );
+  for (const c of result.concepts.filter((c) => c.status === "wrong")) {
+    cards.push(
+      newCard({
+        front: `Spiega correttamente: ${c.concept}`,
+        back: c.comment,
+        source: "quiz-error",
+        sourceRef: `recall:${lesson.id}:${truncate(c.concept, 40)}`,
+        lessonTitle: lesson.title,
+      }),
+    );
+  }
+  return cards;
 }

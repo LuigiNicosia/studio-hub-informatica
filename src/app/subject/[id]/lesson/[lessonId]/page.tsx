@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { BookOpen, CheckCircle2, ChevronLeft, ChevronRight, Code2, RefreshCw, Sparkles, Undo2 } from "lucide-react";
+import { BookOpen, CheckCircle2, ChevronLeft, ChevronRight, Code2, PenLine, RefreshCw, Sparkles, Undo2 } from "lucide-react";
 import { findLesson, findSubject, neighbours, useStore } from "@/lib/store";
 import { generateLesson } from "@/lib/ai/client";
 import CodingView from "@/components/CodingView";
 import TheoryView from "@/components/TheoryView";
+import RecallView from "@/components/RecallView";
 import { OfflineNotice } from "@/components/AIStatusIndicator";
 import { Badge, Button, Card, ErrorBox, PriorityBadge } from "@/components/ui";
 
@@ -20,6 +21,7 @@ export default function LessonPage() {
   const setLessonStatus = useStore((s) => s.setLessonStatus);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [recall, setRecall] = useState(false);
 
   const found = findLesson(subject, lessonId);
 
@@ -30,7 +32,10 @@ export default function LessonPage() {
     }
   }, [subject, found?.lesson.content, found?.lesson.status, found?.lesson.id, setLessonStatus]);
 
-  useEffect(() => setError(null), [lessonId]);
+  useEffect(() => {
+    setError(null);
+    setRecall(false);
+  }, [lessonId]);
 
   if (!subject || !found) {
     return <div className="p-10 text-zinc-400">Lezione non trovata.</div>;
@@ -76,6 +81,19 @@ export default function LessonPage() {
           <Badge tone={lesson.kind === "coding" ? "green" : "sky"}>{lesson.kind === "coding" ? "Programmazione" : "Teoria"}</Badge>
           <PriorityBadge priority={lesson.priority} />
           <div className="flex-1" />
+          {lesson.content && (
+            <Button
+              size="sm"
+              variant={recall ? "primary" : "secondary"}
+              onClick={() => setRecall((v) => !v)}
+              title="Nascondi la lezione e riscrivila con parole tue: l'AI verifica se hai capito la logica"
+            >
+              <PenLine className="h-3.5 w-3.5" /> {recall ? "Mostra la lezione" : "Spiegalo tu"}
+              {!recall && lesson.recalls?.length ? (
+                <span className="text-xs opacity-70">· {Math.max(...lesson.recalls.map((r) => r.result.score))}%</span>
+              ) : null}
+            </Button>
+          )}
           {lesson.content && (
             <Button size="sm" variant="ghost" disabled={!aiOnline} loading={busy} onClick={generate} title="Rigenera con AI">
               <RefreshCw className="h-3.5 w-3.5" /> Rigenera
@@ -128,6 +146,8 @@ export default function LessonPage() {
             </Button>
           </Card>
         </div>
+      ) : recall ? (
+        <RecallView key={lesson.id} subject={subject} lesson={lesson} onExit={() => setRecall(false)} />
       ) : lesson.kind === "coding" ? (
         <CodingView key={lesson.id + lesson.content.generatedAt} subject={subject} block={block} lesson={lesson} />
       ) : (

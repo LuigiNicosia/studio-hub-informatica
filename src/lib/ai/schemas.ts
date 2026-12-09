@@ -148,3 +148,20 @@ export const DrillsSchema = z.object({
     )
     .min(1),
 });
+
+export const RecallSchema = z.object({
+  score: z.coerce.number().min(0).max(100).catch(50),
+  summary: str,
+  concepts: z
+    .array(
+      z.object({
+        concept: z.string().min(1),
+        status: z.enum(["ok", "partial", "missing", "wrong"]).catch("partial"),
+        comment: str,
+      }),
+    )
+    .catch([]),
+  misconceptions: z.array(z.object({ quote: str, correction: z.string().min(1) })).catch([]),
+  strengths: z.array(z.string()).catch([]),
+  followUp: z.object({ question: z.string().min(1), expected: z.string().min(1) }).nullish().catch(null),
+});
