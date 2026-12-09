@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import clsx from "clsx";
 import {
   BookOpen,
@@ -16,6 +16,8 @@ import {
   GraduationCap,
   Layers,
   LayoutDashboard,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
   Settings,
   Telescope,
@@ -30,6 +32,9 @@ import type { Lesson } from "@/lib/types";
 import { ProgressBar } from "./ui";
 import AIStatusIndicator from "./AIStatusIndicator";
 import ThemeToggle from "./ThemeToggle";
+import LinkPending from "./LinkPending";
+
+const COLLAPSED_KEY = "studio-hub:sidebar-collapsed";
 
 function StatusIcon({ status }: { status: Lesson["status"] }) {
   if (status === "done") return <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" />;
@@ -47,9 +52,32 @@ export default function Sidebar() {
   const today = todayStr();
   const dueTotal = [...subjects, ...languages].reduce((n, s) => n + dueCards(s.flashcards, today).length, 0);
 
+  // La sidebar è montata solo nel browser (AppShell mostra "Caricamento…" finché i dati non arrivano),
+  // quindi si può leggere subito la preferenza salvata senza differenze di idratazione.
+  const [collapsed, setCollapsed] = useState(() => typeof window !== "undefined" && localStorage.getItem(COLLAPSED_KEY) === "1");
+  const toggleCollapsed = useCallback(() => {
+    setCollapsed((c) => {
+      localStorage.setItem(COLLAPSED_KEY, c ? "0" : "1");
+      return !c;
+    });
+  }, []);
+
   useEffect(() => {
     if (activeSubjectId) setOpen((o) => ({ ...o, [activeSubjectId]: true }));
   }, [activeSubjectId]);
+
+  // Ctrl+B (o Cmd+B) apre/chiude la barra, tranne mentre si scrive.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== "b") return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.closest(".cm-editor"))) return;
+      e.preventDefault();
+      toggleCollapsed();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [toggleCollapsed]);
 
   const navItem = (href: string, active: boolean) =>
     clsx(
@@ -57,31 +85,106 @@ export default function Sidebar() {
       active ? "bg-zinc-800 text-zinc-50" : "text-zinc-400 hover:bg-zinc-900 hover:text-zinc-100",
     );
 
+  const railItem = (active: boolean) =>
+    clsx(
+      "relative flex h-9 w-9 items-center justify-center rounded-lg transition-colors",
+      active ? "bg-zinc-800 text-zinc-50" : "text-zinc-400 hover:bg-zinc-900 hover:text-zinc-100",
+    );
+  const railSpinner = "absolute -right-0.5 -top-0.5 h-3 w-3";
+
+  if (collapsed) {
+    return (
+      <aside className="flex w-14 shrink-0 flex-col items-center border-r border-zinc-800 bg-zinc-950 py-4">
+        <button onClick={toggleCollapsed} className={railItem(false)} title="Apri la barra laterale (Ctrl+B)" aria-label="Apri la barra laterale">
+          <PanelLeftOpen className="h-4 w-4" />
+        </button>
+        <nav className="mt-3 flex flex-col items-center gap-1">
+          {[
+            { href: "/", Icon: LayoutDashboard, label: "Dashboard avanzamento", active: pathname === "/" },
+            { href: "/new", Icon: Plus, label: "Nuova materia", active: pathname === "/new" },
+            { href: "/review", Icon: Layers, label: "Ripasso di oggi", active: pathname === "/review" },
+            { href: "/languages", Icon: Zap, label: "Ripasso linguaggi", active: pathname.startsWith("/languages") },
+          ].map(({ href, Icon, label, active }) => (
+            <Link key={href} href={href} title={label} aria-label={label} className={railItem(active)}>
+              <Icon className="h-4 w-4" />
+              {href === "/review" && dueTotal > 0 && (
+                <span className="absolute -bottom-0.5 -right-0.5 rounded-full bg-indigo-600 px-1 text-[9px] font-medium leading-tight text-white">
+                  {dueTotal}
+                </span>
+              )}
+              <LinkPending className={railSpinner} />
+            </Link>
+          ))}
+        </nav>
+        <div className="my-3 h-px w-8 bg-zinc-800" />
+        <div className="flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-y-auto overflow-x-hidden py-0.5">
+          {subjects.map((s) => {
+            const p = subjectProgress(s);
+            return (
+              <Link
+                key={s.id}
+                href={`/subject/${s.id}`}
+                title={`${s.name} · ${p.percent}%`}
+                aria-label={s.name}
+                className={railItem(activeSubjectId === s.id)}
+              >
+                {s.mode === "exam" ? <GraduationCap className="h-4 w-4 text-rose-400" /> : <Telescope className="h-4 w-4 text-sky-400" />}
+                <span className="absolute inset-x-1.5 bottom-1 h-0.5 overflow-hidden rounded-full bg-zinc-800">
+                  <span className="block h-full bg-indigo-400" style={{ width: `${p.percent}%` }} />
+                </span>
+                <LinkPending className={railSpinner} />
+              </Link>
+            );
+          })}
+        </div>
+        <div className="mt-3 flex flex-col items-center gap-1 border-t border-zinc-800 pt-3">
+          <Link href="/settings" title="Impostazioni" aria-label="Impostazioni" className={railItem(pathname === "/settings")}>
+            <Settings className="h-4 w-4" />
+            <LinkPending className={railSpinner} />
+          </Link>
+          {saveState === "error" && <span title="Errore di salvataggio" className="text-xs text-red-400">⚠</span>}
+        </div>
+      </aside>
+    );
+  }
+
   return (
     <aside className="flex w-80 shrink-0 flex-col border-r border-zinc-800 bg-zinc-950">
       <div className="flex items-center gap-2 px-5 pb-3 pt-5">
         <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600">
           <GraduationCap className="h-5 w-5" />
         </div>
-        <div>
+        <div className="flex-1">
           <div className="text-sm font-semibold">Studio Hub</div>
           <div className="text-xs text-zinc-500">Informatica</div>
         </div>
+        <button
+          onClick={toggleCollapsed}
+          className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-900 hover:text-zinc-100"
+          title="Chiudi la barra laterale (Ctrl+B)"
+          aria-label="Chiudi la barra laterale"
+        >
+          <PanelLeftClose className="h-4 w-4" />
+        </button>
       </div>
 
       <nav className="space-y-1 px-3">
         <Link href="/" className={navItem("/", pathname === "/")}>
-          <LayoutDashboard className="h-4 w-4" /> Dashboard avanzamento
+          <LayoutDashboard className="h-4 w-4" /> <span className="flex-1">Dashboard avanzamento</span>
+          <LinkPending />
         </Link>
         <Link href="/new" className={navItem("/new", pathname === "/new")}>
-          <Plus className="h-4 w-4" /> Nuova materia
+          <Plus className="h-4 w-4" /> <span className="flex-1">Nuova materia</span>
+          <LinkPending />
         </Link>
         <Link href="/review" className={navItem("/review", pathname === "/review")}>
           <Layers className="h-4 w-4" /> <span className="flex-1">Ripasso di oggi</span>
+          <LinkPending />
           {dueTotal > 0 && <span className="rounded-full bg-indigo-600 px-2 text-xs font-medium text-white">{dueTotal}</span>}
         </Link>
         <Link href="/languages" className={navItem("/languages", pathname.startsWith("/languages"))}>
-          <Zap className="h-4 w-4" /> Ripasso linguaggi
+          <Zap className="h-4 w-4" /> <span className="flex-1">Ripasso linguaggi</span>
+          <LinkPending />
         </Link>
       </nav>
 
@@ -109,7 +212,8 @@ export default function Sidebar() {
                     ) : (
                       <Telescope className="h-3.5 w-3.5 shrink-0 text-sky-400" />
                     )}
-                    <span className="truncate text-sm font-medium text-zinc-100">{s.name}</span>
+                    <span className="min-w-0 flex-1 truncate text-sm font-medium text-zinc-100">{s.name}</span>
+                    <LinkPending />
                   </div>
                   <div className="mt-1.5 flex items-center gap-2">
                     <ProgressBar percent={p.percent} size="sm" />
@@ -138,7 +242,10 @@ export default function Sidebar() {
                           pathname === href ? "bg-indigo-600/20 text-indigo-200" : "text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100",
                         )}
                       >
-                        <Icon className="h-3.5 w-3.5 shrink-0" />
+                        <span className="relative shrink-0">
+                          <Icon className="h-3.5 w-3.5" />
+                          <LinkPending className="absolute inset-0 bg-zinc-950" />
+                        </span>
                         <span className="truncate">{label}</span>
                         {badge > 0 && <span className="rounded-full bg-indigo-600 px-1.5 text-[10px] text-white">{badge}</span>}
                       </Link>
@@ -166,7 +273,10 @@ export default function Sidebar() {
                                     pathname === href ? "bg-indigo-600/20 text-indigo-200" : "text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100",
                                   )}
                                 >
-                                  <StatusIcon status={l.status} />
+                                  <span className="relative shrink-0">
+                                    <StatusIcon status={l.status} />
+                                    <LinkPending className="absolute inset-0 bg-zinc-950" />
+                                  </span>
                                   <span className="min-w-0 flex-1 truncate">{l.title}</span>
                                   {l.kind === "coding" ? (
                                     <Code2 className="h-3 w-3 shrink-0 text-zinc-600" />
@@ -187,7 +297,10 @@ export default function Sidebar() {
                                   : "text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100",
                               )}
                             >
-                              <Trophy className={clsx("h-3.5 w-3.5 shrink-0", bp.quizPassed ? "text-emerald-400" : "text-amber-500/70")} />
+                              <span className="relative shrink-0">
+                                <Trophy className={clsx("h-3.5 w-3.5", bp.quizPassed ? "text-emerald-400" : "text-amber-500/70")} />
+                                <LinkPending className="absolute inset-0 bg-zinc-950" />
+                              </span>
                               <span className="flex-1">Esamino del blocco</span>
                               {bp.bestScore !== null && <span className="text-xs tabular-nums text-zinc-500">{bp.bestScore}%</span>}
                             </Link>
@@ -212,6 +325,7 @@ export default function Sidebar() {
         <div className="flex items-center justify-between">
           <Link href="/settings" className={navItem("/settings", pathname === "/settings")}>
             <Settings className="h-4 w-4" /> Impostazioni
+            <LinkPending />
           </Link>
           <span className="pr-2 text-[11px] text-zinc-500">
             {saveState === "saving" ? "Salvataggio…" : saveState === "error" ? "⚠ errore salvataggio" : saveState === "saved" ? "Salvato" : ""}

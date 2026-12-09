@@ -41,11 +41,36 @@ if not defined NO_BROWSER (
   start "" /b powershell -NoProfile -WindowStyle Hidden -Command "for ($i = 0; $i -lt 180; $i++) { try { Invoke-WebRequest -UseBasicParsing '%URL%/api/db' -TimeoutSec 2 | Out-Null; Start-Process '%URL%'; break } catch { Start-Sleep -Seconds 1 } }"
 )
 
+REM "avvia.bat dev" = modalita' sviluppo (ricarica a caldo, ma ogni pagina viene compilata
+REM al primo clic). Senza argomenti = modalita' veloce: build ottimizzata, link precaricati.
+if /i "%~1"=="dev" goto :dev
+
+REM Ricompila solo se il codice e' piu' recente dell'ultima build
+powershell -NoProfile -Command "$b = Get-Item '.next\BUILD_ID' -ErrorAction SilentlyContinue; if (-not $b) { exit 1 }; $src = @(Get-ChildItem src, public -Recurse -File -ErrorAction SilentlyContinue) + @(Get-Item package.json, package-lock.json, next.config.ts, tsconfig.json -ErrorAction SilentlyContinue); if ($src | Where-Object { $_.LastWriteTime -gt $b.LastWriteTime }) { exit 1 } else { exit 0 }"
+if errorlevel 1 (
+  echo Preparo la versione ottimizzata del sito, serve circa un minuto...
+  call npm run build
+  if errorlevel 1 (
+    echo [ATTENZIONE] Build non riuscita: avvio in modalita' sviluppo.
+    goto :dev
+  )
+)
+
 echo.
 echo  Studio Hub in avvio su %URL%
 echo  Il browser si aprira' da solo. Chiudi questa finestra per fermare il sito.
 echo.
+call npm run start -- -p %PORT%
+goto :end
+
+:dev
+echo.
+echo  Studio Hub in avvio su %URL% (modalita' sviluppo)
+echo  Il browser si aprira' da solo. Chiudi questa finestra per fermare il sito.
+echo.
 call npm run dev -- -p %PORT%
+
+:end
 
 echo.
 echo Il sito si e' fermato.

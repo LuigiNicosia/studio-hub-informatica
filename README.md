@@ -20,6 +20,12 @@ Per la versione ottimizzata: `npm run build && npm start`.
 browser; se il sito è già acceso apre solo il browser. Per fermarlo chiudi la finestra del terminale. Puoi creare un
 collegamento sul Desktop a `avvia.bat` (tasto destro → *Invia a* → *Desktop*).
 
+`avvia.bat` usa la versione ottimizzata: le pagine si aprono subito perché i link vengono precaricati. La prima volta,
+e ogni volta che il codice cambia, prepara la build (circa un minuto). Per lo sviluppo, con ricarica a caldo, usa
+`avvia.bat dev`.
+
+La barra laterale si chiude e si riapre con il pulsante in alto o con **Ctrl+B**; da chiusa resta una colonna di icone.
+
 ### Motore AI (opzionale ma consigliato)
 
 1. **LM Studio**: scarica un modello instruct (es. *Qwen2.5-Coder 7B/14B Instruct*, *Llama 3.1 8B Instruct*),
