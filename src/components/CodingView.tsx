@@ -26,6 +26,7 @@ import DiagramPanel from "./DiagramPanel";
 import Markdown from "./Markdown";
 import { OfflineNotice } from "./AIStatusIndicator";
 import { Badge, Button, ErrorBox } from "./ui";
+import { SplitHandle, leftPaneStyle, useSplit } from "./Split";
 
 const VERDICT = {
   correct: { label: "Corretto", tone: "green", Icon: CheckCircle2 },
@@ -52,6 +53,7 @@ export default function CodingView({ subject, block, lesson }: { subject: Subjec
   const [code, setCode] = useState(initialCode);
   const [language, setLanguage] = useState(initialLanguage);
   const [collapsed, setCollapsed] = useState(false);
+  const split = useSplit("coding", 0.44);
   const [busy, setBusy] = useState<"review" | "solution" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [activeIssue, setActiveIssue] = useState<number | null>(null);
@@ -155,7 +157,7 @@ export default function CodingView({ subject, block, lesson }: { subject: Subjec
   };
 
   return (
-    <div className="flex min-h-0 flex-1">
+    <div ref={split.containerRef} className="flex min-h-0 flex-1">
       {/* ---------- Colonna sinistra: lezione / consegna ---------- */}
       {collapsed ? (
         <button
@@ -167,7 +169,7 @@ export default function CodingView({ subject, block, lesson }: { subject: Subjec
           <span className="text-xs [writing-mode:vertical-rl]">Mostra lezione</span>
         </button>
       ) : (
-        <section className="flex w-[44%] min-w-[340px] shrink-0 flex-col border-r border-zinc-800">
+        <section className="flex min-w-[300px] shrink-0 flex-col" style={leftPaneStyle(split)}>
           <div className="flex items-center justify-between border-b border-zinc-800 px-4 py-2">
             <span className="text-xs font-semibold uppercase tracking-wider text-zinc-500">Lezione & consegna</span>
             <Button size="sm" variant="ghost" onClick={toggleCollapsed} title="Nascondi lezione (Ctrl+B)">
@@ -205,6 +207,8 @@ export default function CodingView({ subject, block, lesson }: { subject: Subjec
           </div>
         </section>
       )}
+
+      {!collapsed && <SplitHandle split={split} leftLabel="lezione" rightLabel="editor" onCollapseLeft={toggleCollapsed} allowCollapseRight={false} />}
 
       {/* ---------- Colonna destra: mini-IDE ---------- */}
       <section className="flex min-w-0 flex-1 flex-col">

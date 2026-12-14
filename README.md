@@ -24,7 +24,12 @@ collegamento sul Desktop a `avvia.bat` (tasto destro → *Invia a* → *Desktop*
 e ogni volta che il codice cambia, prepara la build (circa un minuto). Per lo sviluppo, con ricarica a caldo, usa
 `avvia.bat dev`.
 
-La barra laterale si chiude e si riapre con il pulsante in alto o con **Ctrl+B**; da chiusa resta una colonna di icone.
+La barra laterale si chiude e si riapre con il pulsante in alto o con **Ctrl+\\**; da chiusa resta una colonna di icone.
+
+Nelle lezioni, spiegazione e illustrazioni (o consegna ed editor, o testo e appunti in *Spiegalo tu*) sono separate da un
+divisore: trascinalo per dare più spazio a una delle due parti, doppio clic per tornare alla divisione iniziale. Passandoci
+sopra compaiono i pulsanti « » per mettere una parte a tutto schermo; la striscia laterale la riapre. Le proporzioni
+vengono ricordate.
 
 ### Motore AI (opzionale ma consigliato)
 

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
+import { SplitHandle, leftPaneStyle, useSplit } from "./Split";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -56,6 +57,7 @@ export default function RecallView({ subject, lesson, onExit }: { subject: Subje
 
   const [text, setText] = useState(() => (typeof window !== "undefined" ? (localStorage.getItem(draftKey(lesson.id)) ?? "") : ""));
   const [peeking, setPeeking] = useState(false);
+  const split = useSplit("recall", 0.55);
   const [peeks, setPeeks] = useState(0);
   const [peekSec, setPeekSec] = useState(0);
   const [startedAt, setStartedAt] = useState(() => Date.now());
@@ -332,9 +334,13 @@ export default function RecallView({ subject, lesson, onExit }: { subject: Subje
   }
 
   // ---------- scrittura ----------
+  const notesOpen = peeking && !!content;
   return (
-    <div className="flex min-h-0 flex-1">
-      <div className="flex min-w-0 flex-1 flex-col gap-3 overflow-y-auto p-6">
+    <div ref={split.containerRef} className="flex min-h-0 flex-1">
+      <div
+        className={clsx("flex min-w-0 flex-col gap-3 overflow-y-auto p-6", notesOpen ? "shrink-0" : "flex-1")}
+        style={notesOpen ? leftPaneStyle(split) : undefined}
+      >
         <div className="flex flex-wrap items-center gap-3">
           <h2 className="flex items-center gap-2 font-semibold">
             <PenLine className="h-4 w-4 text-indigo-400" /> Spiegalo con parole tue
@@ -380,8 +386,9 @@ export default function RecallView({ subject, lesson, onExit }: { subject: Subje
         {historyList}
       </div>
 
+      {notesOpen && <SplitHandle split={split} leftLabel="il tuo testo" rightLabel="gli appunti" hideButtons />}
       {peeking && content && (
-        <aside className="w-[45%] shrink-0 overflow-y-auto border-l border-zinc-800 bg-zinc-950 p-6">
+        <aside className="min-w-0 flex-1 overflow-y-auto bg-zinc-950 p-6">
           <div className="mb-3 flex items-center justify-between text-xs uppercase tracking-wider text-amber-300">
             <span className="flex items-center gap-1.5">
               <Eye className="h-3.5 w-3.5" /> Appunti aperti

@@ -66,10 +66,11 @@ export default function Sidebar() {
     if (activeSubjectId) setOpen((o) => ({ ...o, [activeSubjectId]: true }));
   }, [activeSubjectId]);
 
-  // Ctrl+B (o Cmd+B) apre/chiude la barra, tranne mentre si scrive.
+  // Ctrl+\ (o Cmd+\) apre/chiude la barra, tranne mentre si scrive.
+  // Non Ctrl+B: nelle lezioni di programmazione serve già a nascondere la consegna.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== "b") return;
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key !== "\\") return;
       const t = e.target as HTMLElement | null;
       if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.closest(".cm-editor"))) return;
       e.preventDefault();
@@ -95,7 +96,7 @@ export default function Sidebar() {
   if (collapsed) {
     return (
       <aside className="flex w-14 shrink-0 flex-col items-center border-r border-zinc-800 bg-zinc-950 py-4">
-        <button onClick={toggleCollapsed} className={railItem(false)} title="Apri la barra laterale (Ctrl+B)" aria-label="Apri la barra laterale">
+        <button onClick={toggleCollapsed} className={railItem(false)} title="Apri la barra laterale (Ctrl+\)" aria-label="Apri la barra laterale">
           <PanelLeftOpen className="h-4 w-4" />
         </button>
         <nav className="mt-3 flex flex-col items-center gap-1">
@@ -161,7 +162,7 @@ export default function Sidebar() {
         <button
           onClick={toggleCollapsed}
           className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-900 hover:text-zinc-100"
-          title="Chiudi la barra laterale (Ctrl+B)"
+          title="Chiudi la barra laterale (Ctrl+\)"
           aria-label="Chiudi la barra laterale"
         >
           <PanelLeftClose className="h-4 w-4" />
