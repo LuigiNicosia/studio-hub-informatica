@@ -18,12 +18,15 @@ import {
   Sparkles,
   ThumbsUp,
   XCircle,
+  NotebookPen,
 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { cardsFromRecall, evaluateRecall, gradeFollowUp } from "@/lib/ai/client";
 import { formatDate, nowIso, uid } from "@/lib/utils";
 import type { Lesson, RecallAttempt, RecallStatus, Subject } from "@/lib/types";
 import Markdown from "./Markdown";
+import Link from "next/link";
+import { SUMMARY_PASS_SCORE, passedRecall } from "@/lib/summary";
 import { Badge, Button, Card, ErrorBox } from "./ui";
 
 const STATUS: Record<RecallStatus, { label: string; Icon: typeof CheckCircle2; cls: string }> = {
@@ -55,7 +58,13 @@ export default function RecallView({ subject, lesson, onExit }: { subject: Subje
   const updateLesson = useStore((s) => s.updateLesson);
   const addFlashcards = useStore((s) => s.addFlashcards);
 
-  const [text, setText] = useState(() => (typeof window !== "undefined" ? (localStorage.getItem(draftKey(lesson.id)) ?? "") : ""));
+  const saveState = useStore((s) => s.saveState);
+  // La bozza vive nei dati dell'app (data/db.json); quella vecchia nel browser serve solo da ripiego.
+  const [text, setText] = useState(
+    () => lesson.recallDraft?.text ?? (typeof window !== "undefined" ? (localStorage.getItem(draftKey(lesson.id)) ?? "") : ""),
+  );
+  const [draftSavedAt, setDraftSavedAt] = useState<string | null>(lesson.recallDraft?.updatedAt ?? null);
+  const draftTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [peeking, setPeeking] = useState(false);
   const split = useSplit("recall", 0.55);
   const [peeks, setPeeks] = useState(0);
@@ -81,14 +90,31 @@ export default function RecallView({ subject, lesson, onExit }: { subject: Subje
     return () => clearInterval(t);
   }, [attempt]);
 
-  // bozza salvata nel browser mentre scrivi
-  useEffect(() => {
-    const t = setTimeout(() => {
-      if (text.trim()) localStorage.setItem(draftKey(lesson.id), text);
-      else localStorage.removeItem(draftKey(lesson.id));
+  // Salvataggio mentre scrivi: dopo mezzo secondo di pausa la bozza va nei dati dell'app.
+  function saveDraft(value: string) {
+    const at = nowIso();
+    updateLesson(subject.id, lesson.id, (l) => ({ ...l, recallDraft: value.trim() ? { text: value, updatedAt: at } : undefined }));
+    setDraftSavedAt(value.trim() ? at : null);
+    localStorage.removeItem(draftKey(lesson.id));
+  }
+  function onTextChange(value: string) {
+    setText(value);
+    if (draftTimer.current) clearTimeout(draftTimer.current);
+    draftTimer.current = setTimeout(() => {
+      draftTimer.current = null;
+      saveDraft(value);
     }, 500);
-    return () => clearTimeout(t);
-  }, [text, lesson.id]);
+  }
+  // Uscendo dalla schermata (o cambiando lezione) si salva subito quello che resta in sospeso.
+  const flushRef = useRef<() => void>(() => {});
+  flushRef.current = () => {
+    if (draftTimer.current) {
+      clearTimeout(draftTimer.current);
+      draftTimer.current = null;
+      saveDraft(text);
+    }
+  };
+  useEffect(() => () => flushRef.current(), []);
 
   function closePeek(): number {
     if (peekStart.current === null) return peekSec;
@@ -126,7 +152,11 @@ export default function RecallView({ subject, lesson, onExit }: { subject: Subje
         durationSec: Math.round((Date.now() - startedAt) / 1000),
         result,
       };
-      updateLesson(subject.id, lesson.id, (l) => ({ ...l, recalls: [...(l.recalls ?? []), a] }));
+      if (draftTimer.current) clearTimeout(draftTimer.current);
+      draftTimer.current = null;
+      // il testo diventa un tentativo valutato: la bozza non serve più
+      updateLesson(subject.id, lesson.id, (l) => ({ ...l, recalls: [...(l.recalls ?? []), a], recallDraft: undefined }));
+      setDraftSavedAt(null);
       const known = new Set((subject.flashcards ?? []).map((c) => c.sourceRef));
       const cards = cardsFromRecall(lesson, result).filter((c) => !known.has(c.sourceRef));
       addFlashcards(subject.id, cards);
@@ -226,6 +256,25 @@ export default function RecallView({ subject, lesson, onExit }: { subject: Subje
               </p>
             </div>
           </Card>
+
+          <div
+            className={clsx(
+              "flex flex-wrap items-center gap-2 rounded-lg border px-4 py-2.5 text-sm",
+              passedRecall(attempt) ? "border-emerald-800/60 bg-emerald-950/30 text-emerald-200" : "border-zinc-800 bg-zinc-900/60 text-zinc-400",
+            )}
+          >
+            <NotebookPen className="h-4 w-4 shrink-0" />
+            <span className="flex-1">
+              {passedRecall(attempt)
+                ? "Revisione superata: questo testo è ora la voce della lezione nel tuo riassunto a parole mie."
+                : r.gradedBy === "ai"
+                  ? `Per entrare nel riassunto serve almeno ${SUMMARY_PASS_SCORE}%: correggi i punti segnalati e riprova.`
+                  : "La stima offline non basta per il riassunto: serve la revisione dell'AI."}
+            </span>
+            <Link href="/summary" className="font-medium underline-offset-2 hover:underline">
+              Apri il riassunto →
+            </Link>
+          </div>
 
           <div className="grid gap-4 md:grid-cols-2">
             <Card className="space-y-2">
@@ -370,7 +419,7 @@ export default function RecallView({ subject, lesson, onExit }: { subject: Subje
         <textarea
           autoFocus
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => onTextChange(e.target.value)}
           placeholder="Inizia a scrivere…"
           className="min-h-72 flex-1 resize-none rounded-xl border border-zinc-800 bg-zinc-900/50 p-4 text-[15px] leading-relaxed outline-none focus:border-indigo-500"
         />
@@ -380,7 +429,14 @@ export default function RecallView({ subject, lesson, onExit }: { subject: Subje
             <Sparkles className="h-4 w-4" /> {aiOnline ? "Valuta la mia spiegazione" : "Stima offline"}
           </Button>
           <span className="text-xs text-zinc-500">
-            {words} parole{words < 15 && " · scrivine almeno 15"} · la bozza si salva da sola
+            {words} parole{words < 15 && " · scrivine almeno 15"} ·{" "}
+            {draftTimer.current || saveState === "saving"
+              ? "salvataggio…"
+              : saveState === "error"
+                ? "⚠ salvataggio non riuscito"
+                : draftSavedAt
+                  ? `salvato alle ${new Date(draftSavedAt).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })}`
+                  : "si salva mentre scrivi"}
           </span>
         </div>
         {historyList}

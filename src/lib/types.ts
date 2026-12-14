@@ -91,6 +91,8 @@ export interface Lesson {
   completedAt?: string;
   /** "Spiegalo tu": rielaborazioni scritte dallo studente e valutate */
   recalls?: RecallAttempt[];
+  /** "Spiegalo tu": testo in corso di scrittura, salvato mentre si scrive */
+  recallDraft?: { text: string; updatedAt: string };
 }
 
 // ---------- Spiegalo tu (richiamo attivo) ----------

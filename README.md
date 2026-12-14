@@ -80,6 +80,15 @@ mancanti / sbagliati, le frasi sbagliate citate con la correzione, cosa hai fatt
 punto più debole. Gli errori diventano flashcard e lo storico dei tentativi mostra i progressi. Senza AI c'è una stima
 della copertura dei punti chiave.
 
+
+#### Riassunto a parole mie
+
+Mentre scrivi in *Spiegalo tu* il testo si salva da solo nei dati dell'app (mezzo secondo dopo che smetti di digitare),
+quindi lo ritrovi anche chiudendo la pagina. Quando la revisione dell'AI dà almeno **70%**, quel testo diventa la voce
+della lezione nella pagina **Riassunto a parole mie**: un unico documento diviso per materia → blocco → lezione, dove il
+titolo è l'argomento e il testo è il tuo. Se riscrivi la lezione e la superi di nuovo vale l'ultima versione. Da lì puoi
+copiarlo, scaricarlo in Markdown o stamparlo in PDF; in più il file `data/riassunto-a-parole-mie.md` si aggiorna da solo a
+ogni salvataggio (la stima offline non conta: serve la revisione dell'AI).
 ## Ripasso linguaggi
 
 Per tornare padrone di un linguaggio già studiato (`/languages`). I linguaggi compaiono da soli man mano che li usi

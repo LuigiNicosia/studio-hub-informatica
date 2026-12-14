@@ -34,7 +34,8 @@ export default function LessonPage() {
 
   useEffect(() => {
     setError(null);
-    setRecall(false);
+    // ?spiegalo=1 (dal riassunto) apre direttamente "Spiegalo tu"
+    setRecall(new URLSearchParams(window.location.search).has("spiegalo"));
   }, [lessonId]);
 
   if (!subject || !found) {

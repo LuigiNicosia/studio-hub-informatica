@@ -16,6 +16,7 @@ import {
   GraduationCap,
   Layers,
   LayoutDashboard,
+  NotebookPen,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
@@ -95,7 +96,7 @@ export default function Sidebar() {
 
   if (collapsed) {
     return (
-      <aside className="flex w-14 shrink-0 flex-col items-center border-r border-zinc-800 bg-zinc-950 py-4">
+      <aside className="flex w-14 shrink-0 print:hidden flex-col items-center border-r border-zinc-800 bg-zinc-950 py-4">
         <button onClick={toggleCollapsed} className={railItem(false)} title="Apri la barra laterale (Ctrl+\)" aria-label="Apri la barra laterale">
           <PanelLeftOpen className="h-4 w-4" />
         </button>
@@ -105,6 +106,7 @@ export default function Sidebar() {
             { href: "/new", Icon: Plus, label: "Nuova materia", active: pathname === "/new" },
             { href: "/review", Icon: Layers, label: "Ripasso di oggi", active: pathname === "/review" },
             { href: "/languages", Icon: Zap, label: "Ripasso linguaggi", active: pathname.startsWith("/languages") },
+            { href: "/summary", Icon: NotebookPen, label: "Riassunto a parole mie", active: pathname === "/summary" },
           ].map(({ href, Icon, label, active }) => (
             <Link key={href} href={href} title={label} aria-label={label} className={railItem(active)}>
               <Icon className="h-4 w-4" />
@@ -150,7 +152,7 @@ export default function Sidebar() {
   }
 
   return (
-    <aside className="flex w-80 shrink-0 flex-col border-r border-zinc-800 bg-zinc-950">
+    <aside className="flex w-80 shrink-0 print:hidden flex-col border-r border-zinc-800 bg-zinc-950">
       <div className="flex items-center gap-2 px-5 pb-3 pt-5">
         <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600">
           <GraduationCap className="h-5 w-5" />
@@ -185,6 +187,10 @@ export default function Sidebar() {
         </Link>
         <Link href="/languages" className={navItem("/languages", pathname.startsWith("/languages"))}>
           <Zap className="h-4 w-4" /> <span className="flex-1">Ripasso linguaggi</span>
+          <LinkPending />
+        </Link>
+        <Link href="/summary" className={navItem("/summary", pathname === "/summary")}>
+          <NotebookPen className="h-4 w-4" /> <span className="flex-1">Riassunto a parole mie</span>
           <LinkPending />
         </Link>
       </nav>

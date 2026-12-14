@@ -161,3 +161,16 @@ html[data-theme="light"] .cm-issue-line-active {
   margin: 0 auto;
   display: block;
 }
+
+/* Stampa / PDF (es. "Riassunto a parole mie"): sempre su carta bianca, qualunque sia il tema. */
+@media print {
+  @page {
+    margin: 18mm 16mm;
+  }
+  html,
+  body {
+    background: #fff !important;
+    color: #000 !important;
+    color-scheme: light;
+  }
+}
