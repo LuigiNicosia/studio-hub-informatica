@@ -9,7 +9,7 @@ import { useStore } from "@/lib/store";
 import { generatePlan } from "@/lib/ai/client";
 import {
   MATERIAL_KIND_LABEL,
-  type LessonKind,
+  type LessonKind, type LessonScope,
   type Material,
   type MaterialKind,
   type OcrMode,
@@ -28,6 +28,7 @@ interface DraftLesson {
   summary: string;
   kind: LessonKind;
   priority: Priority;
+  scope?: LessonScope;
 }
 interface DraftBlock {
   id: string;
@@ -204,7 +205,8 @@ export default function NewSubjectPage() {
         title: b.title,
         description: b.description,
         attempts: [],
-        lessons: b.lessons.map((l) => ({ ...l, status: "todo" as const })),
+        // core/extra ha senso solo in modalità Esame
+        lessons: b.lessons.map(({ scope, ...l }) => ({ ...l, status: "todo" as const, ...(mode === "exam" && scope ? { scope } : {}) })),
       })),
     };
     addSubject(subject);
@@ -475,6 +477,22 @@ export default function NewSubjectPage() {
                         <option value="medium">media</option>
                         <option value="low">bassa</option>
                       </select>
+                      {mode === "exam" && (
+                        <select
+                          value={l.scope ?? "core"}
+                          title="Programma d'esame o approfondimento facoltativo"
+                          onChange={(e) =>
+                            updateBlock(b.id, (x) => ({
+                              ...x,
+                              lessons: x.lessons.map((y) => (y.id === l.id ? { ...y, scope: e.target.value as LessonScope } : y)),
+                            }))
+                          }
+                          className="rounded-md border border-zinc-700 bg-zinc-900 px-2 py-1 text-xs"
+                        >
+                          <option value="core">programma</option>
+                          <option value="extra">extra</option>
+                        </select>
+                      )}
                       <button
                         onClick={() => updateBlock(b.id, (x) => ({ ...x, lessons: x.lessons.filter((y) => y.id !== l.id) }))}
                         className="text-zinc-500 hover:text-red-400"

@@ -27,6 +27,7 @@ export const PlanSchema = z.object({
               summary: str,
               kind: z.enum(["theory", "coding"]).catch("theory"),
               priority,
+              scope: z.enum(["core", "extra"]).catch("core"),
             }),
           )
           .min(1),
@@ -47,6 +48,7 @@ export const LessonSchema = z.object({
   markdown: z.string().min(1),
   keyPoints: z.array(z.string()).catch([]),
   diagrams: z.array(DiagramSchema).catch([]),
+  beyond: z.string().nullish().catch(null),
   exercise: z
     .object({
       prompt: z.string().min(1),

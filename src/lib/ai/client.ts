@@ -26,6 +26,7 @@ import type {
 import { MATERIAL_KIND_LABEL } from "../types";
 import { nowIso, truncate, uid } from "../utils";
 import { newCard } from "../srs";
+import { coreLessons, coreQuestions, coreSubject, splitBeyond } from "../scope";
 import { extractJson } from "./json";
 import {
   diagramRepairPrompt,
@@ -273,8 +274,10 @@ export async function generateLesson(
     Math.floor(settings.maxContextChars * 0.7),
   );
   const r = await callJson(settings, tutorSystem(subject.mode), lessonPrompt(subject, block, lesson, context), LessonSchema);
+  const body = subject.mode === "exam" ? splitBeyond(r.markdown) : { markdown: r.markdown };
   return {
-    markdown: r.markdown,
+    markdown: body.markdown,
+    beyond: subject.mode === "exam" ? r.beyond?.trim() || body.beyond : undefined,
     keyPoints: r.keyPoints,
     diagrams: r.diagrams.map((d) => toDiagram(d, "standard")),
     exercise:
@@ -404,7 +407,9 @@ export async function getHint(
 
 // ---------- Esamino ----------
 
-export async function generateQuiz(settings: AISettings, subject: Subject, block: Block): Promise<Quiz> {
+export async function generateQuiz(settings: AISettings, subject: Subject, fullBlock: Block): Promise<Quiz> {
+  // In modalità Esame le lezioni extra restano fuori dall'esamino
+  const block: Block = { ...fullBlock, lessons: coreLessons(subject.mode, fullBlock) };
   const context = selectRelevantContext(
     subject.materials,
     `${block.title} ${block.lessons.map((l) => l.title).join(" ")}`,
@@ -473,9 +478,10 @@ export interface MockExamOptions {
 
 export async function generateMockExam(
   settings: AISettings,
-  subject: Subject,
+  fullSubject: Subject,
   opts: MockExamOptions,
 ): Promise<MockExam> {
+  const subject = coreSubject(fullSubject);
   // I testi d'esame del docente hanno la precedenza: definiscono stile e formato
   const examMaterials = subject.materials.filter((m) => m.kind === "past-exam");
   const pastExams = selectRelevantContext(examMaterials, "", Math.floor(settings.maxContextChars * 0.5));
@@ -496,8 +502,8 @@ export async function generateMockExam(
  * coprendo tutti i blocchi a rotazione e mescolando l'ordine.
  */
 export function composeOfflineMockExam(subject: Subject, opts: MockExamOptions): MockExam | null {
-  const pools = subject.blocks
-    .map((b) => [...(b.quiz?.questions ?? [])].sort(() => Math.random() - 0.5))
+  const pools = coreSubject(subject).blocks
+    .map((b) => coreQuestions(subject, b.quiz?.questions ?? []).sort(() => Math.random() - 0.5))
     .filter((p) => p.length > 0);
   if (!pools.length) return null;
   const picked: QuizQuestion[] = [];

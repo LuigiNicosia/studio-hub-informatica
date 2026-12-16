@@ -68,10 +68,12 @@ export function planPrompt(input: {
     input.mode === "exam"
       ? `Analizza i materiali (soprattutto testi d'esame passati e programma). Individua gli argomenti ad ALTA priorità
 (quelli che ricorrono negli esami o hanno più peso) e quelli secondari. Costruisci 3-6 blocchi con 2-5 lezioni ciascuno,
-ordinati in modo efficiente per superare l'esame. Escludi gli argomenti marginali. Le lezioni ad alta priorità
-devono essere più dettagliate e numerose.`
+ordinati in modo efficiente per superare l'esame. Le lezioni ad alta priorità devono essere più dettagliate e numerose.
+Per ogni lezione indica "scope": "core" se l'argomento è coperto da slide, programma o testi d'esame passati; "extra" se è un
+approfondimento che l'esame non richiede. Se non ci sono materiali, "core" è il programma standard del corso.
+Le lezioni "extra" devono essere poche (al massimo una per blocco) e utili; escludi gli argomenti marginali.`
       : `Costruisci un piano progressivo dai fondamenti ai concetti avanzati: 4-7 blocchi logici con 2-5 lezioni ciascuno,
-alternando teoria e pratica. Se ci sono materiali, usali per calibrare il contenuto.`;
+alternando teoria e pratica. Se ci sono materiali, usali per calibrare il contenuto. "scope" è sempre "core".`;
 
   return `Materia: "${input.name}"
 Obiettivo / descrizione: ${input.description || "(non specificato)"}
@@ -91,7 +93,7 @@ Schema JSON richiesto:
   "analysis": { "summary": "string", "priorities": [ { "topic": "string", "weight": "high|medium|low", "reason": "string" } ] },
   "blocks": [
     { "title": "string", "description": "string",
-      "lessons": [ { "title": "string", "summary": "1-2 frasi su cosa copre", "kind": "theory|coding", "priority": "high|medium|low" } ] }
+      "lessons": [ { "title": "string", "summary": "1-2 frasi su cosa copre", "kind": "theory|coding", "priority": "high|medium|low", "scope": "core|extra" } ] }
   ]
 }`;
 }
@@ -112,12 +114,21 @@ MATERIALI PERTINENTI (usali come fonte principale se presenti):
 ${context || "(nessuno)"}
 `;
 
+  // Solo in modalità Esame il superfluo viene separato dal programma
+  const beyondRule =
+    subject.mode === "exam"
+      ? `Nel "markdown" metti SOLO ciò che serve per l'esame. Gli eventuali approfondimenti oltre il programma (curiosità, estensioni,
+dimostrazioni non richieste) vanno nel campo separato "beyond", in Markdown e senza titolo; null se non ce ne sono.
+`
+      : "";
+  const beyondField = subject.mode === "exam" ? `,\n  "beyond": "approfondimenti oltre il programma in Markdown, oppure null"` : "";
+
   if (lesson.kind === "coding") {
     return `${common}
 Genera una lezione di PROGRAMMAZIONE: breve richiamo teorico, un esempio commentato e un ESERCIZIO con consegna chiara,
 input/output di esempio e codice di partenza (scheletro con TODO, NON la soluzione).
 Includi 0-1 diagrammi solo se aiutano (es. flusso dell'algoritmo).
-${MERMAID_RULES}
+${beyondRule}${MERMAID_RULES}
 
 Schema JSON richiesto:
 {
@@ -130,7 +141,7 @@ Schema JSON richiesto:
     "starterCode": "codice di partenza con TODO",
     "examples": "esempi di input/output attesi",
     "referenceSolution": "soluzione completa (non verrà mostrata salvo richiesta)"
-  }
+  }${beyondField}
 }`;
   }
 
@@ -140,13 +151,13 @@ a colpo d'occhio (architetture, flussi, stati, strutture, relazioni), affiancati
 uno schema mentale e, se utile, un esempio svolto o un tipico quesito d'esame.
 Il "markdown" DEVE iniziare con la sezione "## Perché esiste" (3-5 frasi, prima di ogni definizione): quale problema concreto
 risolve il concetto, come si faceva o cosa andava storto senza, da dove nasce l'idea. Solo dopo viene la spiegazione.
-${MERMAID_RULES}
+${beyondRule}${MERMAID_RULES}
 
 Schema JSON richiesto:
 {
   "markdown": "## Perché esiste\\n3-5 frasi\\n\\n## ... spiegazione in Markdown (titoli ##, liste, tabelle, formule in testo semplice)",
   "keyPoints": ["punto chiave da ricordare", "..."],
-  "diagrams": [ { "title": "string", "mermaid": "flowchart LR\\n  A[\\"...\\"] --> B[\\"...\\"]", "caption": "cosa osservare nel diagramma" } ]
+  "diagrams": [ { "title": "string", "mermaid": "flowchart LR\\n  A[\\"...\\"] --> B[\\"...\\"]", "caption": "cosa osservare nel diagramma" } ]${beyondField}
 }`;
 }
 

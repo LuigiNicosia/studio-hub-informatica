@@ -16,6 +16,8 @@ const { addDays } = await import("../src/lib/dates.ts");
 const { calibration } = await import("../src/lib/confidence.ts");
 const { cardsFromErrors } = await import("../src/lib/srs.ts");
 const { seedSubjects } = await import("../src/lib/seed.ts");
+const { subjectProgress, nextLesson } = await import("../src/lib/progress.ts");
+const { coreQuestions, splitBeyond } = await import("../src/lib/scope.ts");
 const { DEFAULT_PREFS } = await import("../src/lib/types.ts");
 
 const TODAY = "2026-03-02"; // lunedì
@@ -149,6 +151,31 @@ test("il calendario della singola materia continua a pianificare tutto", () => {
   const s = subject("a", 7);
   const ids = buildSchedule(s, prefs, TODAY).days.flatMap((d) => d.tasks.map((t) => t.id));
   for (const l of s.blocks.flatMap((b) => b.lessons)) assert.ok(ids.includes(`lesson:${l.id}`));
+});
+
+test("lezioni extra: fuori da piano, avanzamento e domande, solo in modalità Esame", () => {
+  const s = subject("a", 7);
+  s.blocks[0].lessons[0].scope = "extra";
+  s.blocks[1].lessons.forEach((l) => (l.scope = "extra"));
+  const planned = (x) => [
+    ...buildGlobalSchedule([x], prefs, TODAY).days.flatMap((d) => d.tasks.map((t) => t.id)),
+    ...buildSchedule(x, prefs, TODAY).days.flatMap((d) => d.tasks.map((t) => t.id)),
+  ];
+  const extraId = s.blocks[0].lessons[0].id;
+  assert.ok(!planned(s).includes(`lesson:${extraId}`));
+  assert.ok(!planned(s).includes(`quiz:${s.blocks[1].id}`), "niente esamino per un blocco di soli extra");
+  assert.equal(subjectProgress(s).lessonsTotal, 5);
+  assert.equal(subjectProgress(s).quizzesTotal, 1);
+  assert.equal(nextLesson(s).lesson.id, s.blocks[0].lessons[1].id);
+  assert.equal(coreQuestions(s, [{ id: "1", lessonId: extraId }, { id: "2" }]).length, 1);
+  const knowledge = { ...s, mode: "knowledge" };
+  assert.ok(planned(knowledge).includes(`lesson:${extraId}`));
+  assert.equal(subjectProgress(knowledge).lessonsTotal, 12);
+});
+
+test("\"Oltre il programma\" viene separato anche se finisce nel testo", () => {
+  assert.deepEqual(splitBeyond("## A\ntesto\n\n## Oltre il programma\nextra"), { markdown: "## A\ntesto", beyond: "extra" });
+  assert.deepEqual(splitBeyond("## A\ntesto"), { markdown: "## A\ntesto" });
 });
 
 test("sicurezza: calibrazione e flashcard più difficili", () => {

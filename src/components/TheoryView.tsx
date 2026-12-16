@@ -3,6 +3,7 @@
 import { Brain, Maximize2, Minimize2 } from "lucide-react";
 import clsx from "clsx";
 import type { Lesson, Subject } from "@/lib/types";
+import BeyondBox from "./BeyondBox";
 import DiagramPanel from "./DiagramPanel";
 import Markdown from "./Markdown";
 import { CollapsedStrip, SplitHandle, leftPaneStyle, useMediaQuery, useSplit } from "./Split";
@@ -31,6 +32,7 @@ export default function TheoryView({ subject, lesson }: { subject: Subject; less
         </div>
       )}
       <Markdown>{content.markdown}</Markdown>
+      <BeyondBox markdown={content.beyond} />
     </>
   );
 

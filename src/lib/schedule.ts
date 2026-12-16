@@ -1,5 +1,6 @@
 import { addDays, diffDays, todayStr, weekday } from "./dates";
 import { dueCards } from "./srs";
+import { isExtra, isOptionalBlock } from "./scope";
 import type { PlanTaskKind, StudyPrefs, Subject } from "./types";
 
 // Calendario verso l'esame: distribuisce il lavoro rimasto (lezioni, esamini,
@@ -115,13 +116,13 @@ export function isTaskDone(subject: Subject, taskId: string, today = todayStr())
   return false;
 }
 
-/** Lavoro ancora da fare, nell'ordine del piano di studio. */
+/** Lavoro ancora da fare, nell'ordine del piano di studio. In modalità Esame le lezioni extra non contano. */
 export function remainingWork(subject: Subject): PlanTask[] {
   const map = new Map(allTasks(subject).map((t) => [t.id, t]));
   const out: PlanTask[] = [];
   for (const b of subject.blocks) {
-    for (const l of b.lessons) if (l.status !== "done") out.push(map.get(`lesson:${l.id}`)!);
-    if (!b.attempts.some((a) => a.passed)) out.push(map.get(`quiz:${b.id}`)!);
+    for (const l of b.lessons) if (l.status !== "done" && !isExtra(subject.mode, l)) out.push(map.get(`lesson:${l.id}`)!);
+    if (!isOptionalBlock(subject.mode, b) && !b.attempts.some((a) => a.passed)) out.push(map.get(`quiz:${b.id}`)!);
   }
   return out;
 }

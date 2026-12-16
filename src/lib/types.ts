@@ -4,6 +4,7 @@
 export type StudyMode = "exam" | "knowledge";
 export type LessonKind = "theory" | "coding";
 export type LessonStatus = "todo" | "in-progress" | "done";
+export type LessonScope = "core" | "extra";
 export type Priority = "high" | "medium" | "low";
 export type MaterialKind = "material" | "past-exam" | "syllabus" | "notes";
 
@@ -49,6 +50,8 @@ export interface LessonContent {
   keyPoints: string[];
   diagrams: Diagram[];
   exercise?: CodingExercise;
+  /** "Oltre il programma": approfondimenti facoltativi in Markdown */
+  beyond?: string;
   generatedAt: string;
 }
 
@@ -89,6 +92,8 @@ export interface Lesson {
   kind: LessonKind;
   priority: Priority;
   status: LessonStatus;
+  /** core = programma d'esame (valore predefinito), extra = approfondimento facoltativo */
+  scope?: LessonScope;
   content?: LessonContent;
   code?: CodeState;
   completedAt?: string;

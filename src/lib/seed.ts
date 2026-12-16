@@ -86,6 +86,9 @@ Inoltre T(n) ≥ 3n² ⇒ Ω(n²), quindi **Θ(n²)**.
                   "Gerarchia: 1 < log n < n < n log n < n² < 2ⁿ < n!",
                   "Per dimostrare O(g) bisogna esibire c e n₀",
                 ],
+                beyond: `Esistono anche le versioni "strette": **o(g)** dice che T cresce *strettamente meno* di g, **ω(g)** che cresce *strettamente di più*. In termini di limiti, T ∈ o(g) se T(n)/g(n) → 0.
+
+Nella pratica contano anche le costanti nascoste: per n piccoli un algoritmo O(n²) semplice può battere uno O(n log n). Per questo molte librerie ordinano i pezzi piccoli con l'insertion sort.`,
                 diagrams: [
                   {
                     id: "demo_dg1",
@@ -377,6 +380,46 @@ h = O(log n) se bilanciato, ma **h = O(n)** nel caso peggiore (inserimenti già 
   N30 -->|"dx"| N40["40"]
   N70 -->|"sx"| N60["60"]
   N70 -->|"dx"| N80["80"]`,
+                  },
+                ],
+              },
+            },
+            {
+              id: "demo_asd_l5",
+              title: "Alberi AVL: tenere il BST bilanciato",
+              summary: "Approfondimento: fattore di bilanciamento e rotazioni per garantire altezza logaritmica.",
+              kind: "theory",
+              priority: "low",
+              scope: "extra",
+              status: "todo",
+              content: {
+                generatedAt: T,
+                markdown: `## Perché esiste
+Un BST è veloce solo se resta basso, ma basta inserire le chiavi già ordinate per trasformarlo in una lista. Nel 1962 Adelson-Velskij e Landis proposero di controllare l'altezza a ogni modifica e di correggere subito gli sbilanciamenti. Nacque così il primo albero che si bilancia da solo.
+
+## L'idea
+In ogni nodo le altezze dei due sottoalberi differiscono **al più di 1**. Se un inserimento rompe la regola, una **rotazione** locale, in tempo O(1), la ripristina.
+
+## Costo
+L'altezza resta O(log n), quindi ricerca, inserimento e cancellazione costano **O(log n)** anche nel caso peggiore.`,
+                keyPoints: ["Differenza di altezza al più 1 in ogni nodo", "Le rotazioni ripristinano il bilanciamento in O(1)", "Altezza sempre O(log n)"],
+                diagrams: [
+                  {
+                    id: "demo_dg8",
+                    title: "Rotazione a sinistra",
+                    variant: "standard",
+                    createdAt: T,
+                    caption: "Dopo aver inserito 10, 20 e 30 l'albero pende a destra: la rotazione porta 20 alla radice.",
+                    mermaid: `flowchart LR
+  subgraph PRIMA["Prima"]
+    A10["10"] -->|"dx"| A20["20"]
+    A20 -->|"dx"| A30["30"]
+  end
+  subgraph DOPO["Dopo"]
+    B20["20"] -->|"sx"| B10["10"]
+    B20 -->|"dx"| B30["30"]
+  end
+  PRIMA -->|"rotazione"| DOPO`,
                   },
                 ],
               },

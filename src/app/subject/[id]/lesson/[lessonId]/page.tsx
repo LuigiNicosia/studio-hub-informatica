@@ -6,6 +6,8 @@ import { useEffect, useState } from "react";
 import { BookOpen, CheckCircle2, ChevronLeft, ChevronRight, Code2, PenLine, RefreshCw, Sparkles, Undo2 } from "lucide-react";
 import { findLesson, findSubject, neighbours, useStore } from "@/lib/store";
 import { generateLesson } from "@/lib/ai/client";
+import { isExtra } from "@/lib/scope";
+import type { DayPlan } from "@/lib/types";
 import CodingView from "@/components/CodingView";
 import TheoryView from "@/components/TheoryView";
 import RecallView from "@/components/RecallView";
@@ -18,6 +20,7 @@ export default function LessonPage() {
   const settings = useStore((s) => s.settings);
   const aiOnline = useStore((s) => s.ai.online);
   const updateLesson = useStore((s) => s.updateLesson);
+  const updateSubject = useStore((s) => s.updateSubject);
   const setLessonStatus = useStore((s) => s.setLessonStatus);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -66,6 +69,17 @@ export default function LessonPage() {
     }
   }
 
+  const extra = isExtra(subject.mode, lesson);
+
+  function toggleScope() {
+    if (!subject) return;
+    updateLesson(subject.id, lesson.id, (l) => ({ ...l, scope: extra ? "core" : "extra" }));
+    if (extra) return;
+    // Diventata facoltativa: esce anche dai piani già fissati per oggi
+    const drop = (p?: DayPlan) => p && { ...p, tasks: p.tasks.filter((t) => t !== `lesson:${lesson.id}`) };
+    updateSubject(subject.id, (s) => ({ ...s, dayPlan: drop(s.dayPlan), globalDayPlan: drop(s.globalDayPlan) }));
+  }
+
   return (
     <div className="flex h-full flex-col">
       <header className="shrink-0 border-b border-zinc-800 px-6 py-3">
@@ -81,6 +95,20 @@ export default function LessonPage() {
           <h1 className="text-lg font-semibold">{lesson.title}</h1>
           <Badge tone={lesson.kind === "coding" ? "green" : "sky"}>{lesson.kind === "coding" ? "Programmazione" : "Teoria"}</Badge>
           <PriorityBadge priority={lesson.priority} />
+          {extra && <Badge tone="sky">Extra</Badge>}
+          {subject.mode === "exam" && (
+            <button
+              onClick={toggleScope}
+              className="text-xs text-zinc-500 underline-offset-2 hover:text-zinc-200 hover:underline"
+              title={
+                extra
+                  ? "Riporta la lezione nel programma d'esame: torna nel calendario, negli esamini e nella simulazione"
+                  : "Approfondimento facoltativo: resta consultabile ma esce da calendario, esamini e simulazione"
+              }
+            >
+              {extra ? "Riporta nel programma" : "Segna come extra"}
+            </button>
+          )}
           <div className="flex-1" />
           {lesson.content && (
             <Button

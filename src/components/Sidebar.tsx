@@ -29,6 +29,7 @@ import {
 import { useStore } from "@/lib/store";
 import { blockProgress, subjectProgress } from "@/lib/progress";
 import { dueCards } from "@/lib/srs";
+import { isExtra } from "@/lib/scope";
 import { todayStr } from "@/lib/dates";
 import type { Lesson } from "@/lib/types";
 import { ProgressBar } from "./ui";
@@ -265,7 +266,7 @@ export default function Sidebar() {
                     ))}
                   </div>
                   {s.blocks.map((b, bi) => {
-                    const bp = blockProgress(b);
+                    const bp = blockProgress(b, s.mode);
                     return (
                       <div key={b.id}>
                         <div className="flex items-center justify-between px-2 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
@@ -291,6 +292,7 @@ export default function Sidebar() {
                                     <LinkPending className="absolute inset-0 bg-zinc-950" />
                                   </span>
                                   <span className="min-w-0 flex-1 truncate">{l.title}</span>
+                                  {isExtra(s.mode, l) && <span className="shrink-0 text-[10px] text-sky-400">extra</span>}
                                   {l.kind === "coding" ? (
                                     <Code2 className="h-3 w-3 shrink-0 text-zinc-600" />
                                   ) : (

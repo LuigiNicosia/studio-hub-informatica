@@ -14,6 +14,7 @@ import ConfidencePicker from "@/components/ConfidencePicker";
 import { QuestionLessonLink, SkillBreakdown } from "@/components/QuestionInsights";
 import { formatDate, uid, nowIso } from "@/lib/utils";
 import { cardsFromErrors } from "@/lib/srs";
+import { coreQuestions } from "@/lib/scope";
 import { OfflineNotice } from "@/components/AIStatusIndicator";
 import { Badge, Button, Card, ErrorBox, ProgressBar } from "@/components/ui";
 
@@ -57,8 +58,10 @@ export default function QuizPage() {
   const block = subject?.blocks.find((b) => b.id === blockId);
   if (!subject || !block) return <div className="p-10 text-zinc-400">Esamino non trovato.</div>;
 
-  const bp = blockProgress(block);
-  const quiz = block.quiz;
+  const bp = blockProgress(block, subject.mode);
+  // Le domande su lezioni segnate "extra" non si svolgono, ma restano leggibili nello storico
+  const questions = block.quiz ? coreQuestions(subject, block.quiz.questions) : [];
+  const quiz = block.quiz && questions.length ? { ...block.quiz, questions } : undefined;
 
   async function generate() {
     if (!subject || !block) return;
@@ -115,7 +118,7 @@ export default function QuizPage() {
     }
   }
 
-  const questionById = (qid: string) => quiz?.questions.find((q) => q.id === qid);
+  const questionById = (qid: string) => block.quiz?.questions.find((q) => q.id === qid);
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 p-8">
@@ -141,7 +144,12 @@ export default function QuizPage() {
       {error && <ErrorBox>{error}</ErrorBox>}
 
       {/* ---------- Nessun esamino ---------- */}
-      {!quiz && (
+      {!quiz && bp.optional && (
+        <Card className="text-center text-sm text-zinc-400">
+          Questo blocco contiene solo approfondimenti extra: l&apos;esamino non serve per completare il programma.
+        </Card>
+      )}
+      {!quiz && !bp.optional && (
         <Card className="space-y-4 text-center">
           <ClipboardList className="mx-auto h-8 w-8 text-indigo-400" />
           <p className="text-zinc-300">L&apos;esamino di questo blocco non è ancora stato generato.</p>
@@ -276,7 +284,7 @@ export default function QuizPage() {
               </div>
             </div>
             <ProgressBar percent={viewAttempt.score} />
-            {quiz && <SkillBreakdown questions={quiz.questions} results={viewAttempt.results} />}
+            {block.quiz && <SkillBreakdown questions={block.quiz.questions} results={viewAttempt.results} />}
             {gradeWarning && <p className="text-sm text-amber-300">{gradeWarning}</p>}
             {newCards > 0 && (
               <p className="text-sm text-indigo-300">
@@ -342,7 +350,7 @@ export default function QuizPage() {
                 <span className="text-zinc-400">{formatDate(a.date)}</span>
                 <span className="flex items-center gap-3">
                   <span className={clsx("font-semibold tabular-nums", a.passed ? "text-emerald-400" : "text-red-400")}>{a.score}%</span>
-                  {quiz && a.results.every((r) => questionById(r.questionId)) && (
+                  {block.quiz && a.results.every((r) => questionById(r.questionId)) && (
                     <button
                       className="text-xs text-indigo-300 hover:underline"
                       onClick={() => {

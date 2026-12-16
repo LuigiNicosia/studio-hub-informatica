@@ -23,6 +23,7 @@ import { getHint, reviewCode, type HintLevel } from "@/lib/ai/client";
 import { LANGUAGES, type Block, type CodeReview, type Lesson, type Subject } from "@/lib/types";
 import { formatDate } from "@/lib/utils";
 import CodeEditor, { type FocusRequest } from "./CodeEditor";
+import BeyondBox from "./BeyondBox";
 import DiagramPanel from "./DiagramPanel";
 import Markdown from "./Markdown";
 import { OfflineNotice } from "./AIStatusIndicator";
@@ -225,6 +226,7 @@ export default function CodingView({ subject, block, lesson }: { subject: Subjec
               </div>
             )}
             {!!lesson.content?.diagrams.length && <DiagramPanel subjectId={subject.id} mode={subject.mode} lesson={lesson} compact />}
+            <BeyondBox markdown={lesson.content?.beyond} />
           </div>
         </section>
       )}

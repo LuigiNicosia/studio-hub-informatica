@@ -8,6 +8,7 @@ import { AlarmClock, CheckCircle2, FileText, GraduationCap, Play, Shuffle, Spark
 import { findSubject, useStore } from "@/lib/store";
 import { composeOfflineMockExam, generateMockExam, gradeOutOf30, gradeQuiz } from "@/lib/ai/client";
 import { cardsFromErrors } from "@/lib/srs";
+import { coreQuestions, coreSubject } from "@/lib/scope";
 import type { Confidence, MockExam, QuizQuestion, Subject } from "@/lib/types";
 import { CONFIDENCE_LABEL, isOverconfident, missingConfidence } from "@/lib/confidence";
 import ConfidencePicker from "@/components/ConfidencePicker";
@@ -62,7 +63,7 @@ export default function MockExamPage() {
   const active = mocks.find((m) => !m.attempt);
   const viewed = mocks.find((m) => m.id === viewId && m.attempt);
   const hasPastExams = subject.materials.some((m) => m.kind === "past-exam");
-  const offlinePossible = subject.blocks.some((b) => b.quiz?.questions.length);
+  const offlinePossible = coreSubject(subject).blocks.some((b) => coreQuestions(subject, b.quiz?.questions ?? []).length > 0);
 
   async function create(useAI: boolean) {
     if (!subject) return;

@@ -29,6 +29,7 @@ import { uid } from "@/lib/utils";
 import { diffDays, todayStr } from "@/lib/dates";
 import { dueCards } from "@/lib/srs";
 import { calibration } from "@/lib/confidence";
+import { isExtra } from "@/lib/scope";
 import TodayPlan from "@/components/TodayPlan";
 import { Badge, Button, Card, PriorityBadge, ProgressBar } from "@/components/ui";
 
@@ -185,7 +186,7 @@ export default function SubjectPage() {
 
       <div className="space-y-4">
         {subject.blocks.map((b, bi) => {
-          const bp = blockProgress(b);
+          const bp = blockProgress(b, subject.mode);
           const draft = newLesson[b.id] ?? { title: "", kind: "theory" as LessonKind };
           return (
             <Card key={b.id}>
@@ -214,6 +215,7 @@ export default function SubjectPage() {
                       )}
                       {l.kind === "coding" ? <Code2 className="h-4 w-4 text-emerald-500/70" /> : <BookOpen className="h-4 w-4 text-sky-500/70" />}
                       <span className="flex-1">{l.title}</span>
+                      {isExtra(subject.mode, l) && <Badge tone="sky">Extra</Badge>}
                       {!l.content && <span className="text-xs text-zinc-600">da generare</span>}
                       <PriorityBadge priority={l.priority} />
                     </Link>
@@ -222,7 +224,10 @@ export default function SubjectPage() {
                 <li>
                   <Link href={`/subject/${subject.id}/quiz/${b.id}`} className="flex items-center gap-3 rounded-md px-2 py-2 text-sm hover:bg-zinc-800/50">
                     <Trophy className={clsx("h-4 w-4", bp.quizPassed ? "text-emerald-400" : "text-amber-500")} />
-                    <span className="flex-1 font-medium">Esamino finale del blocco</span>
+                    <span className="flex-1 font-medium">
+                      Esamino finale del blocco
+                      {bp.optional && <span className="ml-2 text-xs font-normal text-zinc-500">facoltativo: solo approfondimenti</span>}
+                    </span>
                     {bp.bestScore !== null ? (
                       <Badge tone={bp.quizPassed ? "green" : "red"}>Migliore: {bp.bestScore}%</Badge>
                     ) : (
