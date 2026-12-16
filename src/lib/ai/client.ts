@@ -359,12 +359,23 @@ export async function generateQuiz(settings: AISettings, subject: Subject, block
     `${block.title} ${block.lessons.map((l) => l.title).join(" ")}`,
     Math.floor(settings.maxContextChars * 0.6),
   );
-  const r = await callJson(settings, tutorSystem(subject.mode), quizPrompt(subject, block, context), QuizSchema);
-  return { questions: toQuizQuestions(r.questions), passThreshold: 0.6, generatedAt: nowIso() };
+  // Rigenerando, le domande attuali vengono passate al modello perché ne crei di nuove
+  const previous = (block.quiz?.questions ?? []).map((q) => q.prompt.replace(/\s+/g, " ").slice(0, 240));
+  const r = await callJson(settings, tutorSystem(subject.mode), quizPrompt(subject, block, context, previous), QuizSchema);
+  return { questions: toQuizQuestions(r.questions, block.lessons), passThreshold: 0.6, generatedAt: nowIso() };
 }
 
-/** Converte le domande validate in QuizQuestion (scelte multiple malformate → risposta breve). */
-function toQuizQuestions(raw: QuizResult["questions"]): QuizQuestion[] {
+/**
+ * Converte le domande validate in QuizQuestion (scelte multiple malformate → risposta breve).
+ * I lessonId che non corrispondono a una lezione reale vengono scartati.
+ */
+function toQuizQuestions(raw: QuizResult["questions"], lessons: Lesson[] = []): QuizQuestion[] {
+  const ids = new Set(lessons.map((l) => l.id));
+  // i modelli piccoli a volte ricopiano anche "[id: …]"
+  const lessonRef = (v?: string | null) => {
+    const id = (v ?? "").replace(/^\[?\s*(?:id:)?\s*/i, "").replace(/\s*\]?\s*$/, "");
+    return ids.has(id) ? id : undefined;
+  };
   return raw
     .map((q) => {
       const base = {
@@ -374,6 +385,8 @@ function toQuizQuestions(raw: QuizResult["questions"]): QuizQuestion[] {
         expected: q.expected,
         explanation: q.explanation,
         points: Math.round(q.points),
+        skill: q.skill ?? undefined,
+        lessonId: lessonRef(q.lessonId),
       };
       if (q.type === "multiple") {
         const options = (q.options ?? []).filter(Boolean);
@@ -424,7 +437,7 @@ export async function generateMockExam(
     mockExamPrompt({ subject, questionCount: opts.questionCount, durationMin: opts.durationMin, pastExams, context }),
     QuizSchema,
   );
-  return { id: uid("mock"), createdAt: nowIso(), source: "ai", durationMin: opts.durationMin, questions: toQuizQuestions(r.questions) };
+  return { id: uid("mock"), createdAt: nowIso(), source: "ai", durationMin: opts.durationMin, questions: toQuizQuestions(r.questions, subject.blocks.flatMap((b) => b.lessons)) };
 }
 
 /**

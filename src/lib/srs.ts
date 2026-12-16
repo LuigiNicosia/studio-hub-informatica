@@ -83,6 +83,7 @@ export function cardsFromErrors(
     const q = questions.find((x) => x.id === r.questionId);
     if (!q || existing.has(q.prompt.trim())) continue;
     existing.add(q.prompt.trim());
+    const lesson = q.lessonId ? subject.blocks.flatMap((b) => b.lessons).find((l) => l.id === q.lessonId) : undefined;
     const answer =
       q.type === "multiple" && q.options && q.correctIndex !== undefined ? q.options[q.correctIndex] : q.expected;
     cards.push(
@@ -91,7 +92,8 @@ export function cardsFromErrors(
         code: q.code,
         back: [answer, q.explanation].filter(Boolean).join("\n\n"),
         source: "quiz-error",
-        sourceRef: q.id,
+        sourceRef: lesson?.id ?? q.id,
+        ...(lesson ? { lessonTitle: lesson.title } : {}),
         ...(confidence?.[q.id] === 3 ? { ease: OVERCONFIDENT_EASE } : {}),
       }),
     );

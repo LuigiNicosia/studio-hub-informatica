@@ -131,6 +131,9 @@ export interface RecallAttempt {
   followUpResult?: { score: number; feedback: string };
 }
 
+/** recall = ricordare, reasoning = ragionare sul perché, transfer = applicare a un caso nuovo */
+export type QuestionSkill = "recall" | "reasoning" | "transfer";
+
 export type QuestionType = "multiple" | "short" | "open" | "code-output";
 
 export interface QuizQuestion {
@@ -144,6 +147,9 @@ export interface QuizQuestion {
   expected: string;
   explanation: string;
   points: number;
+  skill?: QuestionSkill;
+  /** Lezione da cui nasce la domanda */
+  lessonId?: string;
 }
 
 export interface Quiz {

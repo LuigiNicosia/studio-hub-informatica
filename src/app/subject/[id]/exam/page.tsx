@@ -11,6 +11,7 @@ import { cardsFromErrors } from "@/lib/srs";
 import type { Confidence, MockExam, QuizQuestion, Subject } from "@/lib/types";
 import { CONFIDENCE_LABEL, isOverconfident, missingConfidence } from "@/lib/confidence";
 import ConfidencePicker from "@/components/ConfidencePicker";
+import { QuestionLessonLink, SkillBreakdown } from "@/components/QuestionInsights";
 import { formatDate, nowIso } from "@/lib/utils";
 import { OfflineNotice } from "@/components/AIStatusIndicator";
 import { Badge, Button, Card, ErrorBox } from "@/components/ui";
@@ -376,6 +377,7 @@ function MockResult({ subject, mock, onBack }: { subject: Subject; mock: MockExa
             .
           </div>
         </div>
+        <SkillBreakdown questions={mock.questions} results={a.results} />
       </Card>
       {mock.questions.map((q, i) => {
         const r = a.results[i];
@@ -404,6 +406,7 @@ function MockResult({ subject, mock, onBack }: { subject: Subject; mock: MockExa
               </div>
             )}
             <p className="text-sm text-zinc-400">{r.feedback}</p>
+            {!r.correct && <QuestionLessonLink subject={subject} question={q} />}
           </Card>
         );
       })}

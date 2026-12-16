@@ -210,6 +210,8 @@ print(binary_search([1, 3, 5, 7, 9], 7))  # atteso 3
             questions: [
               {
                 id: "demo_q1",
+                skill: "reasoning",
+                lessonId: "demo_asd_l1",
                 type: "multiple",
                 prompt: "Quale affermazione è corretta per T(n) = 5n log n + 100n?",
                 options: ["T(n) ∈ Θ(n)", "T(n) ∈ Θ(n log n)", "T(n) ∈ Θ(n²)", "T(n) ∈ Θ(log n)"],
@@ -220,6 +222,8 @@ print(binary_search([1, 3, 5, 7, 9], 7))  # atteso 3
               },
               {
                 id: "demo_q2",
+                skill: "recall",
+                lessonId: "demo_asd_l2",
                 type: "short",
                 prompt: "Qual è la precondizione indispensabile per applicare la ricerca binaria?",
                 expected: "L'array deve essere ordinato",
@@ -228,6 +232,8 @@ print(binary_search([1, 3, 5, 7, 9], 7))  # atteso 3
               },
               {
                 id: "demo_q3",
+                skill: "transfer",
+                lessonId: "demo_asd_l2",
                 type: "code-output",
                 prompt: "Cosa stampa questo codice?",
                 code: `a = [2, 4, 6, 8, 10, 12]
@@ -245,6 +251,8 @@ print(mid, steps)`,
               },
               {
                 id: "demo_q4",
+                skill: "reasoning",
+                lessonId: "demo_asd_l1",
                 type: "open",
                 prompt: "Dimostra che 3n² + 10n + 7 ∈ O(n²) esibendo le costanti c e n₀.",
                 expected:
@@ -254,6 +262,8 @@ print(mid, steps)`,
               },
               {
                 id: "demo_q5",
+                skill: "transfer",
+                lessonId: "demo_asd_l2",
                 type: "multiple",
                 prompt: "Quanti confronti esegue al più la ricerca binaria su un array di 1.000.000 di elementi?",
                 options: ["circa 20", "circa 1000", "circa 500.000", "circa 1.000.000"],
@@ -359,6 +369,8 @@ h = O(log n) se bilanciato, ma **h = O(n)** nel caso peggiore (inserimenti già 
             questions: [
               {
                 id: "demo_q6",
+                skill: "recall",
+                lessonId: "demo_asd_l3",
                 type: "multiple",
                 prompt: "Quale struttura dati si usa naturalmente per una visita in ampiezza (BFS)?",
                 options: ["Stack", "Coda", "Heap", "Tabella hash"],
@@ -369,6 +381,8 @@ h = O(log n) se bilanciato, ma **h = O(n)** nel caso peggiore (inserimenti già 
               },
               {
                 id: "demo_q7",
+                skill: "recall",
+                lessonId: "demo_asd_l4",
                 type: "short",
                 prompt: "Che sequenza produce la visita in-order di un BST?",
                 expected: "Le chiavi in ordine crescente",
@@ -377,6 +391,8 @@ h = O(log n) se bilanciato, ma **h = O(n)** nel caso peggiore (inserimenti già 
               },
               {
                 id: "demo_q8",
+                skill: "reasoning",
+                lessonId: "demo_asd_l4",
                 type: "open",
                 prompt: "Perché il costo di ricerca in un BST può diventare lineare? Fai un esempio.",
                 expected:
@@ -386,6 +402,8 @@ h = O(log n) se bilanciato, ma **h = O(n)** nel caso peggiore (inserimenti già 
               },
               {
                 id: "demo_q9",
+                skill: "transfer",
+                lessonId: "demo_asd_l3",
                 type: "code-output",
                 prompt: "Cosa stampa?",
                 code: `s = []
@@ -500,6 +518,8 @@ Entrambi i lati devono comunicare **e** veder confermato il proprio numero di se
             questions: [
               {
                 id: "demo_q10",
+                skill: "recall",
+                lessonId: "demo_net_l1",
                 type: "multiple",
                 prompt: "A quale livello appartengono i numeri di porta?",
                 options: ["Collegamento", "Rete", "Trasporto", "Applicazione"],
@@ -510,6 +530,8 @@ Entrambi i lati devono comunicare **e** veder confermato il proprio numero di se
               },
               {
                 id: "demo_q11",
+                skill: "transfer",
+                lessonId: "demo_net_l2",
                 type: "short",
                 prompt: "Se il client invia SYN con seq=100, quale valore di ack contiene il SYN-ACK del server?",
                 expected: "101",
@@ -518,6 +540,8 @@ Entrambi i lati devono comunicare **e** veder confermato il proprio numero di se
               },
               {
                 id: "demo_q12",
+                skill: "reasoning",
+                lessonId: "demo_net_l2",
                 type: "open",
                 prompt: "Spiega perché l'handshake TCP richiede tre messaggi e non due.",
                 expected:

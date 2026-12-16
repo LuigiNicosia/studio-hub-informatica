@@ -252,6 +252,12 @@ Schema JSON richiesto:
 { "cards": [ { "front": "domanda", "back": "risposta", "code": null } ] }`;
 }
 
+/** Regole comuni a esamini e simulazioni: tipo di abilità e lezione di provenienza. */
+const SKILL_RULES = `- "skill": "recall" = ricordare definizioni e proprietà; "reasoning" = ragionare ("perché…", "cosa cambia se…");
+  "transfer" = applicare il concetto a un caso nuovo o a una variante con un dato modificato;
+- almeno il 40% delle domande deve essere di ragionamento ("reasoning" o "transfer"), non di pura memoria;
+- "lessonId": copia ESATTAMENTE l'id tra parentesi quadre della lezione a cui si riferisce la domanda; null se non ce n'è una precisa.`;
+
 // ---------- Simulazione d'esame ----------
 
 export function mockExamPrompt(input: {
@@ -265,7 +271,7 @@ export function mockExamPrompt(input: {
   const program = subject.blocks
     .map(
       (b) =>
-        `## ${b.title}\n${b.lessons.map((l) => `- ${l.title} [${l.kind}, priorità ${l.priority}]${l.content?.keyPoints.length ? `: ${l.content.keyPoints.slice(0, 3).join("; ")}` : ""}`).join("\n")}`,
+        `## ${b.title}\n${b.lessons.map((l) => `- [id: ${l.id}] ${l.title} (${l.kind}, priorità ${l.priority})${l.content?.keyPoints.length ? `: ${l.content.keyPoints.slice(0, 3).join("; ")}` : ""}`).join("\n")}`,
     )
     .join("\n");
   const priorities = subject.analysis?.priorities.length
@@ -289,17 +295,18 @@ ${input.context || "(nessuno)"}
 Regole:
 - mescola esercizi/problemi da svolgere ("open"), domande teoriche ("open" o "short"), ${subject.blocks.some((b) => b.lessons.some((l) => l.kind === "coding")) ? `analisi di codice ("code-output" con lo snippet in "code"), ` : ""}e qualche "multiple" (4 opzioni) se il docente le usa;
 - "points" da 1 a 5 in proporzione a difficoltà e tempo richiesto; il tempo totale deve essere adeguato a ${input.durationMin} minuti;
-- "expected" è la soluzione completa che il docente si aspetta (con i passaggi per gli esercizi), "explanation" i criteri di correzione.
+- "expected" è la soluzione completa che il docente si aspetta (con i passaggi per gli esercizi), "explanation" i criteri di correzione;
+${SKILL_RULES}
 
 Schema JSON richiesto:
-{ "questions": [ { "type": "multiple|short|open|code-output", "prompt": "string", "code": null, "options": ["a","b","c","d"], "correctIndex": 0, "expected": "string", "explanation": "string", "points": 2 } ] }`;
+{ "questions": [ { "type": "multiple|short|open|code-output", "prompt": "string", "code": null, "options": ["a","b","c","d"], "correctIndex": 0, "expected": "string", "explanation": "string", "points": 2, "skill": "recall|reasoning|transfer", "lessonId": "id della lezione o null" } ] }`;
 }
 
-export function quizPrompt(subject: Subject, block: Block, context: string): string {
+export function quizPrompt(subject: Subject, block: Block, context: string, previous: string[] = []): string {
   const lessons = block.lessons
     .map((l) => {
       const kp = l.content?.keyPoints?.length ? ` (punti chiave: ${l.content.keyPoints.slice(0, 5).join("; ")})` : "";
-      return `- ${l.title} [${l.kind}]: ${l.summary}${kp}`;
+      return `- [id: ${l.id}] ${l.title} (${l.kind}): ${l.summary}${kp}`;
     })
     .join("\n");
   const hasCoding = block.lessons.some((l) => l.kind === "coding");
@@ -318,12 +325,18 @@ Crea 6-8 domande miste:
 - "open": risposta aperta/ragionata o caso teorico;
 ${hasCoding ? `- "code-output": metti uno snippet in "code" e chiedi l'output esatto o il comportamento; "expected" è l'output esatto.` : `- "code-output" solo se pertinente.`}
 Per ogni domanda: "expected" = risposta di riferimento completa, "explanation" = perché è quella giusta, "points" 1-3.
-
+${SKILL_RULES}
+${
+  previous.length
+    ? `\nDOMANDE GIÀ FATTE (lo studente le conosce: NON riproporle, nemmeno riformulate; crea varianti nuove con dati, casi o angolazioni diverse):
+${previous.map((p) => `- ${p}`).join("\n")}\n`
+    : ""
+}
 MATERIALI PERTINENTI:
 ${context || "(nessuno)"}
 
 Schema JSON richiesto:
-{ "questions": [ { "type": "multiple|short|open|code-output", "prompt": "string", "code": null, "options": ["a","b","c","d"], "correctIndex": 0, "expected": "string", "explanation": "string", "points": 1 } ] }`;
+{ "questions": [ { "type": "multiple|short|open|code-output", "prompt": "string", "code": null, "options": ["a","b","c","d"], "correctIndex": 0, "expected": "string", "explanation": "string", "points": 1, "skill": "recall|reasoning|transfer", "lessonId": "id della lezione o null" } ] }`;
 }
 
 export function gradePrompt(

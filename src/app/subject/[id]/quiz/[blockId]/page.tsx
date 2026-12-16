@@ -11,6 +11,7 @@ import { blockProgress } from "@/lib/progress";
 import type { Confidence, QuizAttempt, QuizQuestion } from "@/lib/types";
 import { CONFIDENCE_LABEL, isOverconfident, missingConfidence } from "@/lib/confidence";
 import ConfidencePicker from "@/components/ConfidencePicker";
+import { QuestionLessonLink, SkillBreakdown } from "@/components/QuestionInsights";
 import { formatDate, uid, nowIso } from "@/lib/utils";
 import { cardsFromErrors } from "@/lib/srs";
 import { OfflineNotice } from "@/components/AIStatusIndicator";
@@ -275,6 +276,7 @@ export default function QuizPage() {
               </div>
             </div>
             <ProgressBar percent={viewAttempt.score} />
+            {quiz && <SkillBreakdown questions={quiz.questions} results={viewAttempt.results} />}
             {gradeWarning && <p className="text-sm text-amber-300">{gradeWarning}</p>}
             {newCards > 0 && (
               <p className="text-sm text-indigo-300">
@@ -316,6 +318,7 @@ export default function QuizPage() {
                 )}
                 <p className="text-sm text-zinc-400">{r.feedback}</p>
                 {!r.correct && q.explanation && r.gradedBy !== "auto" && <p className="text-sm text-zinc-500">Spiegazione: {q.explanation}</p>}
+                {!r.correct && <QuestionLessonLink subject={subject} question={q} />}
               </Card>
             );
           })}

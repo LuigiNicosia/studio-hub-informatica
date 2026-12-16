@@ -91,6 +91,8 @@ export const QuizSchema = z.object({
         expected: str,
         explanation: str,
         points: z.coerce.number().min(1).max(5).catch(1),
+        skill: z.enum(["recall", "reasoning", "transfer"]).nullish().catch(null),
+        lessonId: z.string().nullish().catch(null),
       }),
     )
     .min(1),
