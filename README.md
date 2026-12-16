@@ -70,6 +70,24 @@ già generati (scelta multipla e output di codice si correggono in automatico, l
     lezioni ad alta priorità, molti tentativi di correzione e molte ore di studio già fatte nella giornata (massimo 30).
   - Durante la pausa lo schermo è bloccato da un overlay con il conto alla rovescia (saltabile solo se lo abiliti nelle
     Impostazioni). I minuti studiati si registrano per materia e giorno.
+- **Sicurezza prima di rispondere**: in esamini e simulazioni indichi per ogni domanda quanto sei sicuro (poco, abbastanza,
+  molto); senza non si consegna. Nei risultati vedi la *calibrazione* (quante risposte "sicure" erano giuste) e gli
+  errori **Pensavi di saperlo**, le cui flashcard tornano più spesso. Se il tempo della simulazione scade, le domande non
+  raggiunte valgono 0 e non entrano nella calibrazione.
+- **Domande sul ragionamento**: ogni domanda nuova allena un'abilità (definizione, perché, confronto, applicazione, trova
+  l'errore) ed è collegata alla sua lezione, con il link negli errori. Il punteggio è diviso per abilità e *Rigenera*
+  crea varianti nuove invece di ripetere le stesse domande.
+- **"Perché esiste questo concetto"**: le lezioni teoriche nuove partono dal problema che il concetto risolve.
+- **Sono bloccato**: nelle esercitazioni tre livelli di indizio, dalla domanda guida allo pseudocodice, mai la soluzione.
+  Serve l'AI per gli indizi nuovi; quelli ricevuti restano salvati. Il loro numero compare nella correzione.
+- **Piano unico** (`/plan`): un solo calendario per tutte le materie con una data d'esame. La vigilia di ogni esame è
+  riservata al suo ripasso. Un limite di minuti al giorno è facoltativo (Impostazioni, vuoto = nessun limite); se il lavoro
+  non ci sta, il piano lo segnala. Spunta **verde** = studiato, **blu** = esamino o simulazione superati.
+- **Programma ed extra** (solo modalità Esame): ogni lezione è del programma o **Extra**. Le extra restano consultabili, ma
+  non contano in calendari, esamini, simulazione e avanzamento. Si cambia dalla pagina della lezione. Gli approfondimenti
+  dentro una lezione stanno nel riquadro **Oltre il programma**, chiuso finché non lo apri.
+
+`npm test` verifica i calcoli di calendario, piano unico, calibrazione e lezioni extra.
 
 ## Spiegalo tu (richiamo attivo)
 
