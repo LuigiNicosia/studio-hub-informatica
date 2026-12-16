@@ -1,212 +1,141 @@
 # Studio Hub · Informatica
 
-Centro personale di studio per l'Informatica: piani di studio generati dall'AI (modalità **Esame** o **Conoscenza**),
-lezioni teoriche con **diagrammi**, esercitazioni in un **mini-IDE** con correzione mirata ed **esamini** di fine blocco.
-Funziona con un **LLM locale gratuito** (LM Studio / llama-server / Ollama), con Anthropic in via opzionale, oppure
-completamente **offline** sui contenuti già salvati.
+App web che gira sul tuo PC e trasforma slide, dispense ed esami passati in lezioni, esercizi corretti, flashcard e un calendario di studio: per chi prepara esami universitari di informatica.
+
+> **English** – Local-first study app for computer science students. It turns slides and past exams into lessons with diagrams, coding exercises with AI review, quizzes, spaced-repetition flashcards and a day-by-day plan. Works with a local LLM, a Claude subscription or the Anthropic API; saved content stays usable without AI. The interface is in Italian.
+
+![Node.js 20+](https://img.shields.io/badge/Node.js-20%2B-339933?logo=nodedotjs&logoColor=white)
+![Next.js 16](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)
+[![Licenza MIT](https://img.shields.io/badge/licenza-MIT-green)](LICENSE)
+
+![Dashboard avanzamento con materie, esami vicini e flashcard del giorno](docs/img/dashboard.png)
+
+| Lezione con diagramma | Mini-IDE con correzione |
+| --- | --- |
+| ![Lezione teorica con illustrazione a fianco](docs/img/lezione-diagramma.png) | ![Codice corretto con righe evidenziate](docs/img/mini-ide-correzione.png) |
+| **Spiegalo tu** | **Calendario verso l'esame** |
+| ![Valutazione di una spiegazione scritta a parole proprie](docs/img/spiegalo-tu.png) | ![Piano giorno per giorno fino all'esame](docs/img/calendario.png) |
+
+![Dalla lezione all'esamino in pochi secondi](docs/img/demo.gif)
+
+## Perché
+
+Le slide sono tante e disordinate, rileggerle dà l'impressione di sapere, e gli esami si accavallano. Studio Hub si basa su quattro idee:
+
+- **Richiamo attivo**: prima scrivi o rispondi a memoria, poi confronti con la lezione.
+- **Ripasso a intervalli**: le flashcard tornano secondo una variante dell'algoritmo SM-2.
+- **Calibrazione**: dichiari quanto sei sicuro prima della correzione, così scopri gli errori che non sospettavi.
+- **Pratica distribuita**: il lavoro rimasto viene diviso sui giorni che mancano e ricalcolato ogni giorno.
+
+## Funzionalità
+
+**Impari**
+
+- [Nuova materia](docs/GUIDA.md#creare-una-materia): l'AI legge PDF, immagini e testi e propone un piano in blocchi e lezioni, che puoi modificare.
+- [Lezioni teoriche](docs/GUIDA.md#lezioni-teoriche): spiegazione, schema mentale e diagrammi da semplificare, variare o richiedere.
+- [Esercitazioni](docs/GUIDA.md#esercitazioni-di-programmazione): l'AI corregge il codice nell'editor e indica le righe, senza dare la soluzione se non la chiedi.
+
+**Ti alleni**
+
+- [Esamini](docs/GUIDA.md#esamini): domande di memoria, ragionamento e applicazione a fine blocco, con soglia al 60%.
+- [Simulazione d'esame](docs/GUIDA.md#simulazione-desame): prova a tempo con voto in trentesimi e consegna automatica.
+- [Sono bloccato](docs/GUIDA.md#sono-bloccato): tre livelli di indizio, dalla domanda guida allo pseudocodice.
+- [Ripasso linguaggi](docs/GUIDA.md#ripasso-linguaggi): test di partenza ed esercizi a tempo su ciò che hai dimenticato.
+
+**Ricordi**
+
+- [Spiegalo tu](docs/GUIDA.md#spiegalo-tu): riscrivi la lezione a parole tue e vedi cosa hai capito, cosa manca e cosa è sbagliato.
+- [Riassunto a parole mie](docs/GUIDA.md#riassunto-a-parole-mie): raccoglie le tue spiegazioni approvate, da copiare, scaricare o stampare.
+- [Flashcard](docs/GUIDA.md#flashcard): dalle lezioni, scritte da te o create dai tuoi errori.
+
+**Ti organizzi**
+
+- [Calendario verso l'esame](docs/GUIDA.md#calendario-verso-lesame): cosa fare ogni giorno per una materia.
+- [Piano unico](docs/GUIDA.md#piano-unico): un solo calendario per più esami, con limite giornaliero facoltativo.
+- [Timer di studio](docs/GUIDA.md#timer-di-studio): pomodoro per la teoria, pausa calcolata sul lavoro fatto per la pratica.
 
 ## Avvio rapido
 
-Requisiti: **Node.js 20+** (testato con 22).
+Ti servono [Node.js](https://nodejs.org) 20.9 o successivo e Git.
 
 ```bash
+git clone https://github.com/LuigiNicosia/studio-hub-informatica.git
+cd studio-hub-informatica
 npm install
-npm run dev          # http://localhost:3000
+npm run dev
 ```
 
-Per la versione ottimizzata: `npm run build && npm start`.
+Apri `http://localhost:3000`. Su Windows puoi invece fare doppio clic su `avvia.bat`: installa le dipendenze, prepara la versione ottimizzata e apre il browser.
 
-**Su Windows, con un doppio clic:** apri `avvia.bat`. Installa le dipendenze se mancano, avvia il sito e apre il
-browser; se il sito è già acceso apre solo il browser. Per fermarlo chiudi la finestra del terminale. Puoi creare un
-collegamento sul Desktop a `avvia.bat` (tasto destro → *Invia a* → *Desktop*).
+## Configurare l'AI
 
-`avvia.bat` usa la versione ottimizzata: le pagine si aprono subito perché i link vengono precaricati. La prima volta,
-e ogni volta che il codice cambia, prepara la build (circa un minuto). Per lo sviluppo, con ricarica a caldo, usa
-`avvia.bat dev`.
+Scegli il provider in **Impostazioni**. Il server locale di LM Studio è quello predefinito.
 
-La barra laterale si chiude e si riapre con il pulsante in alto o con **Ctrl+\\**; da chiusa resta una colonna di icone.
+| Provider | Costo | Cosa serve | Configurazione |
+| --- | --- | --- | --- |
+| LM Studio | Gratis | Un modello *instruct* scaricato | Avvia il server dalla scheda *Developer*; URL già impostato (`http://localhost:1234/v1`) |
+| Ollama | Gratis | Un modello scaricato | `ollama run qwen2.5-coder:7b`, URL `http://localhost:11434/v1` |
+| llama.cpp | Gratis | Un file `.gguf` | `llama-server -m modello.gguf --port 8080 -c 16384`, URL `http://localhost:8080/v1` |
+| Claude (abbonamento) | Quota del piano Pro o Max | Claude Code installato | Esegui `claude`, poi `/login`; nessuna API key |
+| Anthropic API | A consumo | Una API key | Inseriscila in Impostazioni o in `.env.local` |
+| Disattivato | Gratis | Nulla | Usi solo i contenuti già salvati |
 
-Nelle lezioni, spiegazione e illustrazioni (o consegna ed editor, o testo e appunti in *Spiegalo tu*) sono separate da un
-divisore: trascinalo per dare più spazio a una delle due parti, doppio clic per tornare alla divisione iniziale. Passandoci
-sopra compaiono i pulsanti « » per mettere una parte a tutto schermo; la striscia laterale la riapre. Le proporzioni
-vengono ricordate.
+**Modelli locali**: l'app consiglia almeno 7B di parametri e 8.000 token di contesto. Stima generica con quantizzazione a 4 bit, non misurata su questo progetto: 7-8B con circa 8 GB di VRAM o 16 GB di RAM; 14B con circa 12 GB di VRAM o 32 GB di RAM. Senza scheda grafica le risposte sono più lente.
 
-### Motore AI (opzionale ma consigliato)
+**Senza AI** usi le materie demo, i contenuti già generati, il piano manuale, l'editor, le flashcard, i calendari e i timer. Non puoi generare lezioni o far correggere il codice; le risposte aperte ricevono una stima per parole chiave. Dettagli nella [guida](docs/GUIDA.md#usare-lapp-senza-ai).
 
-1. **LM Studio**: scarica un modello instruct (es. *Qwen2.5-Coder 7B/14B Instruct*, *Llama 3.1 8B Instruct*),
-   apri la scheda *Developer* e avvia il server (porta `1234`). È il default dell'app: non serve configurare nulla.
-2. **llama.cpp**: `llama-server -m modello.gguf --port 8080 -c 16384` e nelle Impostazioni metti `http://localhost:8080/v1`.
-3. **Ollama**: `ollama run qwen2.5-coder:7b` e usa `http://localhost:11434/v1`.
-4. **Claude con il tuo abbonamento Pro/Max** (nessuna API key): con Claude Code installato, esegui una volta `claude` e poi
-   `/login` con il tuo account; nelle Impostazioni scegli **Claude (abbonamento)** e il modello (Sonnet consigliato).
-   L'app esegue `claude -p` in background, senza strumenti e fuori dalla cartella del progetto; le richieste consumano la
-   quota del tuo piano. Se `claude` non è nel PATH indica il percorso completo (o `CLAUDE_CODE_PATH` in `.env.local`).
-5. **Anthropic API** (opzionale, a consumo): scegli il provider nelle Impostazioni e inserisci la chiave, oppure copia `.env.example` in
-   `.env.local` e imposta `ANTHROPIC_API_KEY`.
+## Primo utilizzo
 
-In fondo alla sidebar (e nelle Impostazioni) scegli il **tema**: scuro, chiaro o come il sistema operativo.
+1. Esplora le due **materie demo**, già pronte anche senza AI: *Algoritmi e Strutture Dati* (Esame) e *Reti: TCP/IP* (Conoscenza).
+2. Premi **Nuova materia**, scegli la modalità, carica i materiali e genera il piano.
+   - **Esame universitario**: conciso, dà priorità a programma ed esami passati e separa gli approfondimenti.
+   - **Conoscenza / nuovo ambito**: percorso graduale dai fondamenti, anche senza materiali.
+3. Apri una lezione, premi **Genera lezione**, poi prova **Spiegalo tu** e l'esamino del blocco.
 
-Il pallino in basso nella sidebar mostra lo stato del motore AI; viene ricontrollato ogni 30 secondi.
-Senza AI puoi comunque sfogliare materie e lezioni, vedere i diagrammi salvati, usare l'editor e svolgere gli esamini
-già generati (scelta multipla e output di codice si correggono in automatico, le risposte aperte con una stima offline).
+## Privacy e sicurezza
 
-## Strumenti di studio
-
-- **Calendario verso l'esame** (`/subject/<id>/calendar`): imposti la data e il lavoro rimasto (lezioni pesate per
-  priorità, esamini, simulazione) viene distribuito sui giorni che mancano, partendo da oggi. La vigilia è riservata al
-  ripasso generale, la simulazione cade qualche giorno prima, i giorni liberi vanno alle flashcard. Il piano si
-  ricalcola ogni giorno: se resti indietro o vai avanti si adatta. Il piano di oggi ("Oggi fai questo") si fissa alla
-  prima apertura della giornata, così vedi i task spuntarsi. Giorni di riposo configurabili nelle Impostazioni.
-- **Simulazione d'esame** (`/subject/<id>/exam`): prova completa a tempo nello stile del professore (dagli esami
-  passati caricati), oppure composta offline dagli esamini già generati. Il conto alla rovescia sopravvive al refresh,
-  le risposte si salvano mentre scrivi e allo scadere la prova viene consegnata da sola. Voto in trentesimi (≥ 18 superato).
-- **Flashcard con ripasso a intervalli** (SM-2, come Anki): schede dalle lezioni (con l'AI o "a completamento" dai punti
-  chiave, offline), manuali, e create **automaticamente dagli errori** negli esamini e nelle simulazioni. Con la data
-  d'esame impostata nessuna scheda viene rimandata oltre la vigilia. *Ripasso di oggi* raccoglie le schede di tutte le materie.
-- **Timer di studio**:
-  - *lezioni teoriche* → **pomodoro** a durata fissa (default 25/5, pausa lunga di 15 ogni 4), dal pulsante in basso a destra;
-  - *lezioni pratiche* → il timer parte da solo quando apri l'esercitazione e, quando segni la lezione come completata,
-    **impone una pausa calcolata**: 1 minuto ogni 5 di lavoro concentrato (metodo Flowtime, minimo 5), più minuti per
-    lezioni ad alta priorità, molti tentativi di correzione e molte ore di studio già fatte nella giornata (massimo 30).
-  - Durante la pausa lo schermo è bloccato da un overlay con il conto alla rovescia (saltabile solo se lo abiliti nelle
-    Impostazioni). I minuti studiati si registrano per materia e giorno.
-- **Sicurezza prima di rispondere**: in esamini e simulazioni indichi per ogni domanda quanto sei sicuro (tiro a indovinare,
-  credo, sicuro); senza non si consegna. Nei risultati vedi la *calibrazione* (quante risposte "sicure" erano giuste) e gli
-  errori **Pensavi di saperlo**, le cui flashcard tornano più spesso. Se il tempo della simulazione scade, le domande non
-  raggiunte valgono 0 e non entrano nella calibrazione.
-- **Domande sul ragionamento**: ogni domanda nuova allena un'abilità (definizione, perché, confronto, applicazione, trova
-  l'errore) ed è collegata alla sua lezione, con il link negli errori. Il punteggio è diviso per abilità e *Rigenera*
-  crea varianti nuove invece di ripetere le stesse domande.
-- **"Perché esiste questo concetto"**: le lezioni teoriche nuove partono dal problema che il concetto risolve.
-- **Sono bloccato**: nelle esercitazioni tre livelli di indizio, dalla domanda guida allo pseudocodice, mai la soluzione.
-  Serve l'AI per gli indizi nuovi; quelli ricevuti restano salvati. Il loro numero compare nella correzione.
-- **Piano unico** (`/plan`): un solo calendario per tutte le materie con una data d'esame. La vigilia di ogni esame è
-  riservata al suo ripasso. Un limite di minuti al giorno è facoltativo (Impostazioni, vuoto = nessun limite); se il lavoro
-  non ci sta, il piano lo segnala. Spunta **verde** = studiato, **blu** = esamino o simulazione superati.
-- **Programma ed extra** (solo modalità Esame): ogni lezione è del programma o **Extra**. Le extra restano consultabili, ma
-  non contano in calendari, esamini, simulazione e avanzamento. Si cambia dalla pagina della lezione. Gli approfondimenti
-  dentro una lezione stanno nel riquadro **Oltre il programma**, chiuso finché non lo apri.
-
-`npm test` verifica i calcoli di calendario, piano unico, calibrazione e lezioni extra.
-
-## Spiegalo tu (richiamo attivo)
-
-In ogni lezione il pulsante **Spiegalo tu** nasconde la lezione e apre un foglio bianco: scrivi con parole tue ciò che
-hai capito. Se ti blocchi puoi **sbirciare gli appunti** (le volte e il tempo vengono contati, così vedi se diventi
-autonomo). L'AI confronta il testo con la lezione e valuta la **logica**, non la forma: concetti capiti / in parte /
-mancanti / sbagliati, le frasi sbagliate citate con la correzione, cosa hai fatto bene e una **domanda di verifica** sul
-punto più debole. Gli errori diventano flashcard e lo storico dei tentativi mostra i progressi. Senza AI c'è una stima
-della copertura dei punti chiave.
-
-
-#### Riassunto a parole mie
-
-Mentre scrivi in *Spiegalo tu* il testo si salva da solo nei dati dell'app (mezzo secondo dopo che smetti di digitare),
-quindi lo ritrovi anche chiudendo la pagina. Quando la revisione dell'AI dà almeno **70%**, quel testo diventa la voce
-della lezione nella pagina **Riassunto a parole mie**: un unico documento diviso per materia → blocco → lezione, dove il
-titolo è l'argomento e il testo è il tuo. Se riscrivi la lezione e la superi di nuovo vale l'ultima versione. Da lì puoi
-copiarlo, scaricarlo in Markdown o stamparlo in PDF; in più il file `data/riassunto-a-parole-mie.md` si aggiorna da solo a
-ogni salvataggio (la stima offline non conta: serve la revisione dell'AI).
-## Ripasso linguaggi
-
-Per tornare padrone di un linguaggio già studiato (`/languages`). I linguaggi compaiono da soli man mano che li usi
-nelle lezioni pratiche (se ne può aggiungere anche uno studiato altrove).
-
-1. **Test di partenza**: due domande veloci per argomento (output di snippet, scelta multipla, sintassi), generate
-   sulle lezioni che hai fatto. Il punteggio di ogni argomento diventa la sua *padronanza*; senza AI c'è
-   un'autovalutazione da un minuto.
-2. **Prima il più debole**: gli argomenti sono ordinati per padronanza. Per ognuno una **scheda lampo** da 5 minuti
-   (sintassi essenziale, idiomi, trappole, cosa ricordare).
-3. **Esercizi lampo a tempo**: *scrivi* il codice, *cosa stampa?*, *trova il bug*, con un tempo obiettivo. Il livello
-   (base → intermedio → avanzato) sale con la padronanza; la padronanza sale se rispondi giusto **e** nei tempi.
-   Il codice è corretto dallo stesso revisore delle lezioni pratiche (righe evidenziate nell'editor); senza AI si
-   ripetono gli esercizi già generati, con autocorrezione sulla soluzione.
-4. **Flashcard**: gli errori diventano schede automaticamente, e se ne possono creare dalle schede lampo; finiscono
-   nel *Ripasso di oggi* insieme a quelle delle materie.
-5. La sessione è pratica: parte il cronometro e, dopo almeno 10 minuti, a fine sessione scatta la pausa calcolata
-   (più lunga se molti esercizi non sono riusciti).
-
-Al primo avvio trovi due **materie demo** complete (ASD in modalità Esame, Reti in modalità Conoscenza) per provare tutto subito.
-
-## Architettura
-
-```
-Browser (React client components)                     Server Next.js (Route Handlers)
-┌──────────────────────────────────────┐              ┌──────────────────────────────────┐
-│ Sidebar · Dashboard · Nuova materia  │  /api/db     │ lib/server/db.ts                 │
-│ Lezione teoria (Markdown + Mermaid)  │◄────────────►│  data/db.json (scrittura atomica │
-│ Lezione codice (CodeMirror + review) │              │  + backup)                       │
-│ Esamino · Impostazioni               │  /api/ai     │ lib/server/llm.ts  (adapter)     │
-│                                      │─────────────►│  ├─ local: /v1/chat/completions  │
-│                                      │              │  ├─ claude-code: `claude -p`     │
-│ lib/store.ts   (Zustand, autosave)   │  /api/ai/    │  ├─ anthropic: /v1/messages      │
-│ lib/ai/client.ts (task AI di alto    │   status     │  └─ off: errore "disabled"       │
-│   livello + validazione zod)         │  /api/extract│ PDF/immagini → slide (+ OCR)     │
-└──────────────────────────────────────┘              └──────────────────────────────────┘
-```
-
-- **Persistenza**: lo stato (materie, materiali, lezioni, codice, correzioni, tentativi, impostazioni) vive in uno
-  store Zustand e viene salvato con debounce in `data/db.json` tramite `/api/db`.
-- **Adapter AI** (`src/lib/server/llm.ts`): un'unica funzione `chat()` con quattro provider: server locale, Claude via abbonamento
-  (`claudeCode.ts`, che pilota la CLI di Claude Code), Anthropic API e disattivato. Le chiamate passano dal server
-  per evitare problemi CORS con i server locali e per leggere le chiavi da `.env.local`.
-- **Output strutturato robusto** (`src/lib/ai/json.ts`, `schemas.ts`): i modelli locali spesso producono JSON "sporco".
-  Il parser estrae il JSON (blocchi ```json, testo extra, `<think>`, virgole finali, a capo nelle stringhe), gli schemi
-  zod normalizzano i valori anomali e, se serve, viene fatta una richiesta automatica di "riparazione".
-- **Lettura delle slide con OCR** (`src/lib/server/pdf.ts`): ogni PDF viene letto slide per slide. Il testo del PDF
-  si usa sempre; le slide con poco testo o coperte da immagini (scansioni, schemi incollati come figura) vengono rese
-  come immagine e lette con **tesseract.js** (italiano + inglese, tutto in locale), aggiungendo solo le righe nuove.
-  Si possono caricare anche foto/screenshot di appunti. L'OCR si sceglie al caricamento: automatico, su tutte le slide
-  o disattivato. Al primo uso vengono scaricati una volta i dati delle lingue (serve internet), poi restano in
-  `data/.ocr-cache`.
-- **Ogni slide arriva all'AI**: il testo è diviso in blocchi `[Slide N]`. Se i materiali superano il budget di un
-  prompt, l'AI li legge a gruppi di slide e ne fa una sintesi "Slide N: …" (salvata sul materiale); il piano viene
-  costruito su queste sintesi, così nessuna slide viene scartata.
-- **Contesto dai materiali** (`src/lib/retrieval.ts`): pezzi composti da slide intere + punteggio per parole chiave,
-  con un peso maggiore per esami passati e programma; il budget di caratteri si regola nelle Impostazioni.
-- **Prompt** (`src/lib/ai/prompts.ts`): stile diverso per modalità Esame (conciso, rigoroso, focalizzato sulle priorità)
-  e Conoscenza (progressivo); regole Mermaid pensate per modelli piccoli.
-- **Mini-IDE** (`src/components/CodeEditor.tsx`): CodeMirror 6 con evidenziazione per severità delle righe/funzioni
-  indicate dalla correzione e commento inline cliccabile; gli indizi si aprono su richiesta, la soluzione solo se la chiedi.
-- **Avanzamento** (`src/lib/progress.ts`): ogni lezione completata vale 1, ogni esamino superato vale 2
-  (soglia 60%).
-
-## Struttura
-
-```
-src/
-  app/
-    page.tsx                          Dashboard avanzamento
-    new/page.tsx                      Creazione materia (upload, modalità, piano AI o manuale)
-    settings/page.tsx                 Provider AI, timer e calendario, backup/import
-    review/page.tsx                   Ripasso flashcard di tutte le materie e dei linguaggi
-    languages/                        Ripasso linguaggi: percorsi, test di partenza, esercizi a tempo
-    subject/[id]/page.tsx             Panoramica materia, priorità, blocchi
-    subject/[id]/lesson/[lessonId]/   Lezione: teoria (diagrammi) o programmazione (split view)
-    subject/[id]/quiz/[blockId]/      Esamino di fine blocco + storico
-    subject/[id]/calendar/            Calendario verso l'esame
-    subject/[id]/exam/                Simulazione d'esame a tempo
-    subject/[id]/flashcards/          Flashcard: ripasso, creazione, elenco
-    api/{db,ai,ai/status,extract}/    Route handler server
-  components/                         Sidebar, CodingView, TheoryView, StudyTimer, TodayPlan, FlashcardSession, …
-  lib/
-    types.ts  store.ts  progress.ts  retrieval.ts  seed.ts  utils.ts
-    schedule.ts (calendario)  srs.ts (flashcard)  pomodoro.ts (timer)  languages.ts (ripasso linguaggi)  dates.ts
-    ai/{client,prompts,schemas,json}.ts
-    server/{llm,db}.ts
-data/db.json                          creato al primo avvio (escluso da git)
-```
+- **Dati**: stanno in `data/` sul tuo PC, esclusa da Git. Non c'è un account.
+- **Cosa esce dal PC**: con *Claude (abbonamento)* e *Anthropic API* i prompt, che includono parti dei materiali, il tuo codice e le tue risposte, vanno ad Anthropic. Con un modello locale restano sul PC, o vanno al computer che autorizzi. Al primo uso l'OCR scarica i dati delle lingue da un CDN, ma i file li legge in locale. Next.js raccoglie [telemetria anonima](https://nextjs.org/telemetry): la spegni con `npx next telemetry disable`.
+- **Solo locale**: il server ascolta su `127.0.0.1` e le API rifiutano le richieste di altri siti. Chi usa il tuo PC può aprire l'app.
+- **API key**: è in chiaro in `data/db.json` o in `.env.local`; l'app non la rimanda al browser.
+- **Export**: contiene materie, materiali, risposte e preferenze, mai la API key. Trattalo come un file personale.
 
 ## Scorciatoie
 
-- `Ctrl+Invio` — invia il codice in correzione
-- `Ctrl+B` — mostra/nascondi la lezione nella vista programmazione
-- Esercizi lampo: `Ctrl+Invio` verifica / passa al successivo
-- Flashcard: `Spazio` gira la scheda, `1`-`4` = Di nuovo / Difficile / Bene / Facile
+| Tasto | Dove | Azione |
+| --- | --- | --- |
+| `Ctrl+Invio` | Esercitazioni (con AI attiva) | Invia / Correggi |
+| `Ctrl+Invio` | Esercizi lampo | Verifica, poi avanti |
+| `Ctrl+B` | Esercitazioni | Mostra o nasconde la lezione |
+| `Ctrl+\` | Ovunque, tranne mentre scrivi | Apre o chiude la barra laterale |
+| `Spazio` o `Invio` | Flashcard | Mostra la risposta |
+| `1` `2` `3` `4` | Flashcard girata | Di nuovo, Difficile, Bene, Facile |
+| `←` `→` `Home` `Fine` | Divisore selezionato | Ridimensiona i due pannelli |
 
-## Note
+Su Mac il codice accetta anche `Cmd` al posto di `Ctrl`.
 
-- La API key Anthropic inserita dall'interfaccia è salvata in chiaro in `data/db.json` sul tuo PC (non viene inclusa
-  negli export). Se preferisci, usa `.env.local`.
-- L'OCR legge bene il testo stampato di slide e scansioni; le etichette piccole dentro schemi e diagrammi e la scrittura
-  a mano possono non essere riconosciute.
+## Limiti noti
+
+- L'app **non esegue il codice**: lo valuta l'AI, che può sbagliare. Vale anche per lezioni e domande generate.
+- L'OCR può non riconoscere la scrittura a mano e le etichette piccole dentro i diagrammi.
+- I modelli piccoli possono dare risposte imprecise o in un formato non valido: l'app tenta una riparazione, poi mostra un errore.
+- Interfaccia e contenuti sono solo in italiano.
+- Provata su Windows 11 con Node.js 22. `avvia.bat` è solo per Windows; macOS e Linux non sono stati provati.
+
+## Per sviluppatori
+
+Next.js 16, React 19, TypeScript, Tailwind CSS 4, Zustand, zod, CodeMirror 6, Mermaid, unpdf e tesseract.js.
+
+```bash
+npm run dev                  # sviluppo, con ricarica a caldo
+npm run build && npm start   # versione ottimizzata
+npm run typecheck            # controllo dei tipi
+npm test                     # 20 test; richiede Node.js 22.18 o successivo
+```
+
+Flusso dei dati, adapter AI, test e scelte di progetto sono in [docs/ARCHITETTURA.md](docs/ARCHITETTURA.md).
+
+## Licenza
+
+[MIT](LICENSE) © 2026 Luigi Nicosia
