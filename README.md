@@ -70,8 +70,8 @@ già generati (scelta multipla e output di codice si correggono in automatico, l
     lezioni ad alta priorità, molti tentativi di correzione e molte ore di studio già fatte nella giornata (massimo 30).
   - Durante la pausa lo schermo è bloccato da un overlay con il conto alla rovescia (saltabile solo se lo abiliti nelle
     Impostazioni). I minuti studiati si registrano per materia e giorno.
-- **Sicurezza prima di rispondere**: in esamini e simulazioni indichi per ogni domanda quanto sei sicuro (poco, abbastanza,
-  molto); senza non si consegna. Nei risultati vedi la *calibrazione* (quante risposte "sicure" erano giuste) e gli
+- **Sicurezza prima di rispondere**: in esamini e simulazioni indichi per ogni domanda quanto sei sicuro (tiro a indovinare,
+  credo, sicuro); senza non si consegna. Nei risultati vedi la *calibrazione* (quante risposte "sicure" erano giuste) e gli
   errori **Pensavi di saperlo**, le cui flashcard tornano più spesso. Se il tempo della simulazione scade, le domande non
   raggiunte valgono 0 e non entrano nella calibrazione.
 - **Domande sul ragionamento**: ogni domanda nuova allena un'abilità (definizione, perché, confronto, applicazione, trova
