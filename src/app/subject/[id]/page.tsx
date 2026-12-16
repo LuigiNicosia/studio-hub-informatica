@@ -17,6 +17,7 @@ import {
   Layers,
   Play,
   Plus,
+  Target,
   Telescope,
   Trash2,
   Trophy,
@@ -27,6 +28,7 @@ import { MATERIAL_KIND_LABEL, type LessonKind } from "@/lib/types";
 import { uid } from "@/lib/utils";
 import { diffDays, todayStr } from "@/lib/dates";
 import { dueCards } from "@/lib/srs";
+import { calibration } from "@/lib/confidence";
 import TodayPlan from "@/components/TodayPlan";
 import { Badge, Button, Card, PriorityBadge, ProgressBar } from "@/components/ui";
 
@@ -46,6 +48,7 @@ export default function SubjectPage() {
   const today = todayStr();
   const days = subject.examDate ? diffDays(today, subject.examDate) : null;
   const due = dueCards(subject.flashcards, today).length;
+  const calib = calibration(subject);
   const lastMock = (subject.mockExams ?? []).filter((m) => m.attempt).at(-1)?.attempt;
   const tools = [
     {
@@ -135,6 +138,16 @@ export default function SubjectPage() {
           )}
         </div>
         <ProgressBar percent={p.percent} />
+        {calib && (
+          <div className="flex flex-wrap items-center gap-2 border-t border-zinc-800 pt-3 text-sm text-zinc-400">
+            <Target className="h-4 w-4 text-indigo-400" />
+            <span>
+              Calibrazione: quando ti dici sicuro hai ragione il{" "}
+              <strong className={calib.percent >= 80 ? "text-emerald-400" : calib.percent >= 60 ? "text-amber-300" : "text-red-400"}>{calib.percent}%</strong>{" "}
+              delle volte ({calib.correct} su {calib.sure}).
+            </span>
+          </div>
+        )}
       </Card>
 
       <div className="grid gap-3 md:grid-cols-3">

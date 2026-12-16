@@ -8,7 +8,9 @@ import { CheckCircle2, ClipboardList, History, RefreshCw, Sparkles, Trophy, XCir
 import { findSubject, useStore } from "@/lib/store";
 import { generateQuiz, gradeQuiz } from "@/lib/ai/client";
 import { blockProgress } from "@/lib/progress";
-import type { QuizAttempt, QuizQuestion } from "@/lib/types";
+import type { Confidence, QuizAttempt, QuizQuestion } from "@/lib/types";
+import { CONFIDENCE_LABEL, isOverconfident, missingConfidence } from "@/lib/confidence";
+import ConfidencePicker from "@/components/ConfidencePicker";
 import { formatDate, uid, nowIso } from "@/lib/utils";
 import { cardsFromErrors } from "@/lib/srs";
 import { OfflineNotice } from "@/components/AIStatusIndicator";
@@ -37,6 +39,7 @@ export default function QuizPage() {
 
   const [phase, setPhase] = useState<Phase>("intro");
   const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [confidence, setConfidence] = useState<Record<string, Confidence>>({});
   const [viewAttempt, setViewAttempt] = useState<QuizAttempt | null>(null);
   const [busy, setBusy] = useState<"generate" | "grade" | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -45,6 +48,7 @@ export default function QuizPage() {
   useEffect(() => {
     setPhase("intro");
     setAnswers({});
+    setConfidence({});
     setViewAttempt(null);
     setError(null);
   }, [blockId]);
@@ -73,6 +77,7 @@ export default function QuizPage() {
 
   async function submit() {
     if (!subject || !block || !quiz) return;
+    if (missingConfidence(quiz.questions, confidence)) return;
     const unanswered = quiz.questions.filter((q) => !(answers[q.id] ?? "").trim()).length;
     if (unanswered && !confirm(`Ci sono ${unanswered} domande senza risposta. Consegnare comunque?`)) return;
     setBusy("grade");
@@ -90,10 +95,11 @@ export default function QuizPage() {
         results,
         score,
         passed: score >= quiz.passThreshold * 100,
+        confidence: { ...confidence },
       };
       addAttempt(subject.id, block.id, attempt);
       // Ogni errore diventa una flashcard da ripassare
-      const cards = cardsFromErrors(subject, quiz.questions, results);
+      const cards = cardsFromErrors(subject, quiz.questions, results, confidence);
       addFlashcards(subject.id, cards);
       setNewCards(cards.length);
       setViewAttempt(attempt);
@@ -166,6 +172,7 @@ export default function QuizPage() {
             <Button
               onClick={() => {
                 setAnswers({});
+                setConfidence({});
                 setPhase("taking");
               }}
             >
@@ -232,13 +239,19 @@ export default function QuizPage() {
                   placeholder={q.type === "code-output" ? "Output esatto / comportamento" : "Argomenta la tua risposta"}
                 />
               )}
+              <ConfidencePicker value={confidence[q.id]} onChange={(c) => setConfidence((m) => ({ ...m, [q.id]: c }))} />
             </Card>
           ))}
-          <div className="flex justify-end gap-2">
+          <div className="flex items-center justify-end gap-2">
+            {missingConfidence(quiz.questions, confidence) > 0 && (
+              <span className="mr-auto text-sm text-amber-300">
+                Per consegnare indica quanto sei sicuro: {missingConfidence(quiz.questions, confidence) === 1 ? "manca 1 domanda" : `mancano ${missingConfidence(quiz.questions, confidence)} domande`}.
+              </span>
+            )}
             <Button variant="ghost" onClick={() => setPhase("intro")}>
               Annulla
             </Button>
-            <Button loading={busy === "grade"} onClick={submit}>
+            <Button loading={busy === "grade"} disabled={missingConfidence(quiz.questions, confidence) > 0} onClick={submit}>
               {busy === "grade" ? "Correzione in corso…" : "Consegna"}
             </Button>
           </div>
@@ -285,7 +298,9 @@ export default function QuizPage() {
                   <Badge>{TYPE_LABEL[q.type]}</Badge>
                   <span className="text-xs text-zinc-500">
                     {Math.round(r.score * 100)}% · {GRADER_LABEL[r.gradedBy]}
+                    {viewAttempt.confidence?.[q.id] && ` · ${CONFIDENCE_LABEL[viewAttempt.confidence[q.id]]}`}
                   </span>
+                  {isOverconfident(r, viewAttempt.confidence) && <Badge tone="red">Pensavi di saperlo</Badge>}
                 </div>
                 <p className="whitespace-pre-wrap text-sm text-zinc-200">{q.prompt}</p>
                 {q.code && <pre className="overflow-x-auto rounded-lg bg-zinc-950 p-2 font-mono text-xs">{q.code}</pre>}

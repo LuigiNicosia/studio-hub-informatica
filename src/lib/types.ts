@@ -160,6 +160,9 @@ export interface QuestionResult {
   gradedBy: "auto" | "ai" | "offline-heuristic";
 }
 
+/** Sicurezza dichiarata: 1 = tiro a indovinare, 2 = credo, 3 = sicuro */
+export type Confidence = 1 | 2 | 3;
+
 export interface QuizAttempt {
   id: string;
   date: string;
@@ -167,6 +170,8 @@ export interface QuizAttempt {
   results: QuestionResult[];
   score: number; // 0..100
   passed: boolean;
+  /** Sicurezza per domanda (assente nei tentativi più vecchi) */
+  confidence?: Record<string, Confidence>;
 }
 
 export interface Block {
@@ -246,6 +251,8 @@ export interface MockExamAttempt {
   passed: boolean;
   timeUsedSec: number;
   autoSubmitted: boolean;
+  /** Sicurezza per domanda (assente nei tentativi più vecchi) */
+  confidence?: Record<string, Confidence>;
 }
 
 export interface MockExam {
@@ -258,6 +265,8 @@ export interface MockExam {
   startedAt?: string;
   /** Risposte in corso (salvate mentre scrivi) */
   draft?: Record<string, string>;
+  /** Sicurezza scelta finora, salvata insieme alle risposte */
+  draftConfidence?: Record<string, Confidence>;
   attempt?: MockExamAttempt;
 }
 

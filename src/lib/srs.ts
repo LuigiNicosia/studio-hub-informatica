@@ -1,6 +1,6 @@
 import { addDays, diffDays, todayStr } from "./dates";
 import { tokenize } from "./retrieval";
-import type { Flashcard, Lesson, QuizQuestion, Subject } from "./types";
+import type { Confidence, Flashcard, Lesson, QuizQuestion, Subject } from "./types";
 import { nowIso, uid } from "./utils";
 
 // Ripasso a intervalli con una variante dell'algoritmo SM-2 (quello di Anki/SuperMemo).
@@ -12,9 +12,11 @@ export type Grade = 0 | 1 | 2 | 3; // 0 = di nuovo, 1 = difficile, 2 = bene, 3 =
 export const GRADE_LABEL: Record<Grade, string> = { 0: "Di nuovo", 1: "Difficile", 2: "Bene", 3: "Facile" };
 
 const MIN_EASE = 1.3;
+/** Errori commessi da "sicuro": la scheda parte più difficile e torna più spesso. */
+const OVERCONFIDENT_EASE = 2.0;
 
 export function newCard(
-  data: Pick<Flashcard, "front" | "back" | "source"> & Partial<Pick<Flashcard, "code" | "sourceRef" | "lessonTitle">>,
+  data: Pick<Flashcard, "front" | "back" | "source"> & Partial<Pick<Flashcard, "code" | "sourceRef" | "lessonTitle" | "ease">>,
   today = todayStr(),
 ): Flashcard {
   return { id: uid("fc"), createdAt: nowIso(), ease: 2.5, interval: 0, reps: 0, lapses: 0, due: today, ...data };
@@ -72,6 +74,7 @@ export function cardsFromErrors(
   subject: Subject,
   questions: QuizQuestion[],
   results: { questionId: string; correct: boolean }[],
+  confidence?: Record<string, Confidence>,
 ): Flashcard[] {
   const existing = new Set((subject.flashcards ?? []).flatMap((c) => [c.sourceRef, c.front.trim()]));
   const cards: Flashcard[] = [];
@@ -89,6 +92,7 @@ export function cardsFromErrors(
         back: [answer, q.explanation].filter(Boolean).join("\n\n"),
         source: "quiz-error",
         sourceRef: q.id,
+        ...(confidence?.[q.id] === 3 ? { ease: OVERCONFIDENT_EASE } : {}),
       }),
     );
   }

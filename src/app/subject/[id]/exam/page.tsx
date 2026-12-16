@@ -8,7 +8,9 @@ import { AlarmClock, CheckCircle2, FileText, GraduationCap, Play, Shuffle, Spark
 import { findSubject, useStore } from "@/lib/store";
 import { composeOfflineMockExam, generateMockExam, gradeOutOf30, gradeQuiz } from "@/lib/ai/client";
 import { cardsFromErrors } from "@/lib/srs";
-import type { MockExam, QuizQuestion, Subject } from "@/lib/types";
+import type { Confidence, MockExam, QuizQuestion, Subject } from "@/lib/types";
+import { CONFIDENCE_LABEL, isOverconfident, missingConfidence } from "@/lib/confidence";
+import ConfidencePicker from "@/components/ConfidencePicker";
 import { formatDate, nowIso } from "@/lib/utils";
 import { OfflineNotice } from "@/components/AIStatusIndicator";
 import { Badge, Button, Card, ErrorBox } from "@/components/ui";
@@ -77,7 +79,7 @@ export default function MockExamPage() {
     }
   }
 
-  async function submit(mock: MockExam, auto: boolean, finalAnswers: Record<string, string>) {
+  async function submit(mock: MockExam, auto: boolean, finalAnswers: Record<string, string>, confidence: Record<string, Confidence>) {
     if (!subject || busy === "grade") return;
     setBusy("grade");
     setError(null);
@@ -91,9 +93,9 @@ export default function MockExamPage() {
       const timeUsedSec = mock.startedAt ? Math.min(mock.durationMin * 60, (Date.now() - new Date(mock.startedAt).getTime()) / 1000) : 0;
       updateMock(mock.id, (m) => ({
         ...m,
-        attempt: { finishedAt: nowIso(), results, score, grade, passed: grade >= 18, timeUsedSec: Math.round(timeUsedSec), autoSubmitted: auto },
+        attempt: { finishedAt: nowIso(), results, score, grade, passed: grade >= 18, timeUsedSec: Math.round(timeUsedSec), autoSubmitted: auto, confidence },
       }));
-      addFlashcards(subject.id, cardsFromErrors(subject, mock.questions, results));
+      addFlashcards(subject.id, cardsFromErrors(subject, mock.questions, results, confidence));
       setViewId(mock.id);
     } catch (err) {
       setError((err as Error).message);
@@ -126,8 +128,8 @@ export default function MockExamPage() {
           mock={active}
           busy={busy === "grade"}
           onStart={() => updateMock(active.id, (m) => ({ ...m, startedAt: nowIso(), draft: m.draft ?? {} }))}
-          onDraft={(draft) => updateMock(active.id, (m) => ({ ...m, draft }))}
-          onSubmit={(auto, answers) => void submit(active, auto, answers)}
+          onDraft={(draft, draftConfidence) => updateMock(active.id, (m) => ({ ...m, draft, draftConfidence }))}
+          onSubmit={(auto, answers, confidence) => void submit(active, auto, answers, confidence)}
           onDiscard={() =>
             confirm("Eliminare questa simulazione?") &&
             updateSubject(subject.id, (s) => ({ ...s, mockExams: (s.mockExams ?? []).filter((m) => m.id !== active.id) }))
@@ -204,11 +206,13 @@ function MockRunner({
   mock: MockExam;
   busy: boolean;
   onStart: () => void;
-  onDraft: (d: Record<string, string>) => void;
-  onSubmit: (auto: boolean, answers: Record<string, string>) => void;
+  onDraft: (d: Record<string, string>, c: Record<string, Confidence>) => void;
+  onSubmit: (auto: boolean, answers: Record<string, string>, confidence: Record<string, Confidence>) => void;
   onDiscard: () => void;
 }) {
   const [answers, setAnswers] = useState<Record<string, string>>(mock.draft ?? {});
+  const [confidence, setConfidence] = useState<Record<string, Confidence>>(mock.draftConfidence ?? {});
+  const missing = missingConfidence(mock.questions, confidence);
   const [now, setNow] = useState(() => Date.now());
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const submitted = useRef(false);
@@ -227,16 +231,24 @@ function MockRunner({
     if (endsAt && remaining <= 0 && !submitted.current) {
       submitted.current = true;
       if (saveTimer.current) clearTimeout(saveTimer.current);
-      onDraft(answers);
-      onSubmit(true, answers);
+      onDraft(answers, confidence);
+      onSubmit(true, answers, confidence);
     }
-  }, [endsAt, remaining, answers, onDraft, onSubmit]);
+  }, [endsAt, remaining, answers, confidence, onDraft, onSubmit]);
 
+  const saveDraft = (a: Record<string, string>, c: Record<string, Confidence>) => {
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => onDraft(a, c), 800);
+  };
   const setAnswer = (qid: string, value: string) => {
     const next = { ...answers, [qid]: value };
     setAnswers(next);
-    if (saveTimer.current) clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(() => onDraft(next), 800);
+    saveDraft(next, confidence);
+  };
+  const setSure = (qid: string, value: Confidence) => {
+    const next = { ...confidence, [qid]: value };
+    setConfidence(next);
+    saveDraft(answers, next);
   };
 
   const totalPoints = mock.questions.reduce((n, q) => n + q.points, 0);
@@ -314,18 +326,26 @@ function MockRunner({
               placeholder={q.type === "open" ? "Svolgi l'esercizio mostrando i passaggi" : "La tua risposta"}
             />
           )}
+          <ConfidencePicker value={confidence[q.id]} onChange={(c) => setSure(q.id, c)} />
         </Card>
       ))}
 
-      <div className="flex justify-end">
+      <div className="flex items-center justify-end gap-3">
+        {missing > 0 && (
+          <span className="mr-auto text-sm text-amber-300">
+            Per consegnare indica quanto sei sicuro: {missing === 1 ? "manca 1 domanda" : `mancano ${missing} domande`}. Se scade il tempo si
+            consegna comunque: le domande senza risposta valgono 0.
+          </span>
+        )}
         <Button
           loading={busy}
+          disabled={missing > 0}
           onClick={() => {
             if (!confirm("Consegnare l'esame?")) return;
             submitted.current = true;
             if (saveTimer.current) clearTimeout(saveTimer.current);
-            onDraft(answers);
-            onSubmit(false, answers);
+            onDraft(answers, confidence);
+            onSubmit(false, answers, confidence);
           }}
         >
           {busy ? "Correzione in corso…" : "Consegna l'esame"}
@@ -367,7 +387,9 @@ function MockResult({ subject, mock, onBack }: { subject: Subject; mock: MockExa
               <span className="font-medium">Esercizio {i + 1}</span>
               <span className="text-xs text-zinc-500">
                 {Math.round(r.score * q.points * 10) / 10}/{q.points} punti
+                {a.confidence?.[q.id] && ` · ${CONFIDENCE_LABEL[a.confidence[q.id]]}`}
               </span>
+              {isOverconfident(r, a.confidence) && <Badge tone="red">Pensavi di saperlo</Badge>}
             </div>
             <p className="whitespace-pre-wrap text-sm text-zinc-200">{q.prompt}</p>
             {q.code && <pre className="overflow-x-auto rounded-lg bg-zinc-950 p-2 font-mono text-xs">{q.code}</pre>}

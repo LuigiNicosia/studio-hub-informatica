@@ -29,7 +29,24 @@ export function seedSubjects(): Subject[] {
           id: "demo_asd_b1",
           title: "Complessità e ricerca",
           description: "Come si misura il costo di un algoritmo e il primo algoritmo logaritmico.",
-          attempts: [],
+          // Tentativo di esempio: mostra subito "Pensavi di saperlo" e la calibrazione
+          attempts: [
+            {
+              id: "demo_att1",
+              date: T,
+              answers: { demo_q1: "1", demo_q2: "L'array deve essere ordinato", demo_q3: "4 3", demo_q4: "", demo_q5: "1" },
+              confidence: { demo_q1: 3, demo_q2: 3, demo_q3: 3, demo_q4: 3, demo_q5: 3 },
+              results: [
+                { questionId: "demo_q1", score: 1, correct: true, feedback: "Corretto.", gradedBy: "auto" },
+                { questionId: "demo_q2", score: 1, correct: true, feedback: "Esatto: senza ordinamento non si può scartare metà array.", gradedBy: "ai" },
+                { questionId: "demo_q3", score: 0, correct: false, feedback: "I passi sono 2, non 3: mid vale prima 2 e poi 4.", gradedBy: "ai" },
+                { questionId: "demo_q4", score: 0, correct: false, feedback: "Nessuna risposta.", gradedBy: "auto" },
+                { questionId: "demo_q5", score: 0, correct: false, feedback: 'Risposta corretta: "circa 20". ⌈log₂(10⁶)⌉ ≈ 20.', gradedBy: "auto" },
+              ],
+              score: 29,
+              passed: false,
+            },
+          ],
           lessons: [
             {
               id: "demo_asd_l1",
