@@ -59,7 +59,6 @@ export default function QuizPage() {
   if (!subject || !block) return <div className="p-10 text-zinc-400">Esamino non trovato.</div>;
 
   const bp = blockProgress(block, subject.mode);
-  // Le domande su lezioni segnate "extra" non si svolgono, ma restano leggibili nello storico
   const questions = block.quiz ? coreQuestions(subject, block.quiz.questions) : [];
   const quiz = block.quiz && questions.length ? { ...block.quiz, questions } : undefined;
 
@@ -102,7 +101,6 @@ export default function QuizPage() {
         confidence: { ...confidence },
       };
       addAttempt(subject.id, block.id, attempt);
-      // Ogni errore diventa una flashcard da ripassare
       const cards = cardsFromErrors(subject, quiz.questions, results, confidence);
       addFlashcards(subject.id, cards);
       setNewCards(cards.length);
@@ -143,7 +141,6 @@ export default function QuizPage() {
 
       {error && <ErrorBox>{error}</ErrorBox>}
 
-      {/* ---------- Nessun esamino ---------- */}
       {!quiz && bp.optional && (
         <Card className="text-center text-sm text-zinc-400">
           Questo blocco contiene solo approfondimenti extra: l&apos;esamino non serve per completare il programma.
@@ -160,7 +157,6 @@ export default function QuizPage() {
         </Card>
       )}
 
-      {/* ---------- Intro ---------- */}
       {quiz && phase === "intro" && (
         <Card className="space-y-4">
           <p className="text-zinc-300">
@@ -194,7 +190,6 @@ export default function QuizPage() {
         </Card>
       )}
 
-      {/* ---------- Svolgimento ---------- */}
       {quiz && phase === "taking" && (
         <div className="space-y-4">
           {quiz.questions.map((q, i) => (
@@ -267,7 +262,6 @@ export default function QuizPage() {
         </div>
       )}
 
-      {/* ---------- Risultato ---------- */}
       {phase === "result" && viewAttempt && (
         <div className="space-y-4">
           <Card className="space-y-3">
@@ -338,7 +332,6 @@ export default function QuizPage() {
         </div>
       )}
 
-      {/* ---------- Storico ---------- */}
       {block.attempts.length > 0 && phase !== "taking" && (
         <Card>
           <div className="mb-3 flex items-center gap-2 text-sm font-semibold">

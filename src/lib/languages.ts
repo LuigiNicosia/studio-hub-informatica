@@ -3,10 +3,6 @@ import { newCard } from "./srs";
 import type { Drill, DrillAttempt, Flashcard, LangTopic, LanguageTrack, Subject } from "./types";
 import { nowIso, uid } from "./utils";
 
-// Ripasso dei linguaggi di programmazione già studiati: si misura cosa ricordi
-// (padronanza per argomento), si ripassa prima il più debole con schede lampo
-// ed esercizi a tempo, e le cose sbagliate diventano flashcard.
-
 const ALIASES: Record<string, string> = {
   "c++": "cpp",
   cplusplus: "cpp",
@@ -40,7 +36,6 @@ export const LANGUAGE_LABEL: Record<string, string> = {
   php: "PHP",
 };
 
-/** Chiave normalizzata di un linguaggio ("C++" → "cpp", "Python 3" → "python"). */
 export function normalizeLanguage(raw: string): string {
   const k = raw.trim().toLowerCase().replace(/\s*\d+(\.\d+)*$/, "").replace(/\s+/g, "");
   return ALIASES[k] ?? k;
@@ -54,11 +49,9 @@ export interface DetectedLanguage {
   language: string;
   lessonsTotal: number;
   lessonsDone: number;
-  /** Titoli delle lezioni pratiche (con la materia), per mirare il ripasso */
   lessons: { subject: string; title: string; done: boolean }[];
 }
 
-/** Linguaggi usati nelle lezioni di programmazione delle tue materie. */
 export function detectLanguages(subjects: Subject[]): DetectedLanguage[] {
   const map = new Map<string, DetectedLanguage>();
   for (const s of subjects) {
@@ -78,8 +71,6 @@ export function detectLanguages(subjects: Subject[]): DetectedLanguage[] {
   }
   return [...map.values()].sort((a, b) => b.lessonsDone - a.lessonsDone || b.lessonsTotal - a.lessonsTotal);
 }
-
-// ---------- Argomenti di base (usati senza AI) ----------
 
 const TOPICS: Record<string, string[]> = {
   c: [
@@ -194,8 +185,6 @@ export function newTrack(language: string, topics?: LangTopic[]): LanguageTrack 
   return { id: uid("lang"), language, createdAt: nowIso(), topics: topics ?? defaultTopics(language), drills: [], attempts: [] };
 }
 
-// ---------- Padronanza ----------
-
 export type MasteryBand = "new" | "weak" | "recovering" | "mastered";
 
 export function masteryBand(t: LangTopic): MasteryBand {
@@ -217,25 +206,17 @@ export function trackMastery(track: LanguageTrack): number {
   return Math.round(track.topics.reduce((n, t) => n + (t.assessed ? t.mastery : 0), 0) / track.topics.length);
 }
 
-/** Padronanza presunta di un argomento non ancora valutato. */
 export const UNASSESSED_MASTERY = 30;
 
-/** Argomenti ordinati per urgenza (a parità, resta l'ordine del programma). */
 export function weakestTopics(track: LanguageTrack, n: number): LangTopic[] {
   const key = (t: LangTopic) => (t.assessed ? t.mastery : UNASSESSED_MASTERY);
   return [...track.topics].sort((a, b) => key(a) - key(b)).slice(0, n);
 }
 
-/** Livello degli esercizi in base alla padronanza: 1 base, 2 intermedio, 3 avanzato. */
 export function drillLevel(mastery: number): 1 | 2 | 3 {
   return mastery < 40 ? 1 : mastery < 75 ? 2 : 3;
 }
 
-/**
- * Aggiorna la padronanza dopo un esercizio. Contano correttezza, velocità
- * rispetto al tempo obiettivo e difficoltà: tornare "padrone" di un linguaggio
- * significa scrivere giusto E in fretta.
- */
 export function applyAttempt(mastery: number, a: { score: number; timeSec: number; targetSec: number; level: 1 | 2 | 3 }): number {
   let delta: number;
   if (a.score >= 0.8) {
@@ -250,9 +231,7 @@ export function applyAttempt(mastery: number, a: { score: number; timeSec: numbe
   return Math.max(0, Math.min(100, Math.round(mastery + delta)));
 }
 
-/** Padronanza iniziale da test di partenza (punteggio medio 0..1 sull'argomento). */
 export function masteryFromDiagnostic(score: number): number {
-  // il test misura il ricordo, non la velocità: il massimo si raggiunge con la pratica
   return Math.round(10 + score * 65);
 }
 
@@ -263,7 +242,6 @@ export const SELF_ASSESS = [
   { label: "Bene", mastery: 75 },
 ] as const;
 
-/** Velocità: rapporto mediano tempo/obiettivo sugli ultimi esercizi giusti (1 = in linea). */
 export function speedRatio(attempts: DrillAttempt[], last = 20): number | null {
   const ok = attempts.filter((a) => a.score >= 0.8).slice(-last);
   if (ok.length < 3) return null;
@@ -271,7 +249,6 @@ export function speedRatio(attempts: DrillAttempt[], last = 20): number | null {
   return r[Math.floor(r.length / 2)];
 }
 
-/** Esercizi già generati da ripetere senza AI: prima quelli sbagliati o mai fatti. */
 export function offlineDrills(track: LanguageTrack, topicIds: string[] | null, n: number): Drill[] {
   const lastScore = new Map<string, number>();
   for (const a of track.attempts) lastScore.set(a.drillId, a.score);
@@ -281,7 +258,6 @@ export function offlineDrills(track: LanguageTrack, topicIds: string[] | null, n
     .slice(0, n);
 }
 
-/** Un esercizio sbagliato diventa una flashcard. */
 export function cardFromDrill(track: LanguageTrack, drill: Drill): Flashcard {
   const topic = track.topics.find((t) => t.id === drill.topicId);
   const label = languageLabel(track.language);

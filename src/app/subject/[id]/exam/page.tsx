@@ -195,8 +195,6 @@ export default function MockExamPage() {
   );
 }
 
-// ---------- Svolgimento a tempo ----------
-
 function MockRunner({
   mock,
   busy,
@@ -228,7 +226,6 @@ function MockRunner({
     return () => clearInterval(t);
   }, [mock.startedAt]);
 
-  // Allo scadere: consegna automatica (una sola volta)
   useEffect(() => {
     if (endsAt && remaining <= 0 && !submitted.current) {
       submitted.current = true;
@@ -356,8 +353,6 @@ function MockRunner({
     </div>
   );
 }
-
-// ---------- Risultato ----------
 
 function MockResult({ subject, mock, onBack }: { subject: Subject; mock: MockExam; onBack: () => void }) {
   const a = mock.attempt!;

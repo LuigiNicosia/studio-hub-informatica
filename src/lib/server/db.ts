@@ -7,8 +7,6 @@ import { seedSubjects } from "../seed";
 import { SUMMARY_FILE_NAME, summaryMarkdown } from "../summary";
 import { DEFAULT_SERVER_SETTINGS, publicSettings, sanitizeSettings } from "./settingsRules";
 
-// Persistenza su file JSON locale (data/db.json) con scrittura atomica.
-
 const DATA_DIR = path.join(process.cwd(), "data");
 const DB_FILE = path.join(DATA_DIR, "db.json");
 const BACKUP_FILE = path.join(DATA_DIR, "db.backup.json");
@@ -24,7 +22,6 @@ function initialDb(): ServerDatabase {
   };
 }
 
-/** Legge db.json; null se non esiste ancora. Le impostazioni escono sempre validate. */
 async function loadFile(): Promise<ServerDatabase | null> {
   let raw: string;
   try {
@@ -43,7 +40,6 @@ async function loadFile(): Promise<ServerDatabase | null> {
   };
 }
 
-/** Copia db.json nel backup. Una chiave cancellata o sostituita non deve sopravvivere nella copia. */
 async function backupFile(newKey: string) {
   try {
     let raw = await fs.readFile(DB_FILE, "utf8");
@@ -54,9 +50,7 @@ async function backupFile(newKey: string) {
       raw = JSON.stringify(old, null, 2);
     }
     await fs.writeFile(BACKUP_FILE, raw, "utf8");
-  } catch {
-    /* primo salvataggio o file illeggibile: resta il backup che c'è */
-  }
+  } catch {}
 }
 
 async function saveFile(db: ServerDatabase): Promise<void> {
@@ -66,21 +60,16 @@ async function saveFile(db: ServerDatabase): Promise<void> {
   await fs.writeFile(tmp, JSON.stringify(safe, null, 2), "utf8");
   await backupFile(safe.settings.anthropicApiKey);
   await fs.rename(tmp, DB_FILE);
-  // Il "riassunto a parole mie" su disco resta sempre allineato ai dati.
-  // Si riscrive solo se cambia, e un errore qui non deve far fallire il salvataggio.
   try {
     const md = summaryMarkdown(safe.subjects);
     const old = await fs.readFile(SUMMARY_FILE, "utf8").catch(() => "");
     const strip = (t: string) => t.replace(/Aggiornato il [^._]*\./, "");
     if (strip(old) !== strip(md)) await fs.writeFile(SUMMARY_FILE, md, "utf8");
-  } catch {
-    /* file non scrivibile (es. aperto in un altro programma): riprova al prossimo salvataggio */
-  }
+  } catch {}
 }
 
 let queue: Promise<unknown> = Promise.resolve();
 
-/** Serializza le scritture; un salvataggio fallito non blocca quelli successivi. */
 function enqueue<T>(job: () => Promise<T>): Promise<T> {
   const run = queue.then(job);
   queue = run.catch(() => {});
@@ -100,7 +89,6 @@ export async function readDb(): Promise<ServerDatabase> {
   );
 }
 
-/** Legge, modifica e salva in un unico passo: due salvataggi ravvicinati non si perdono dati a vicenda. */
 export function updateDb(fn: (current: ServerDatabase) => ServerDatabase): Promise<ServerDatabase> {
   return enqueue(async () => {
     const next = fn((await loadFile()) ?? initialDb());
@@ -109,7 +97,6 @@ export function updateDb(fn: (current: ServerDatabase) => ServerDatabase): Promi
   });
 }
 
-/** Versione del database per il browser, senza API key. */
 export function publicDb(db: ServerDatabase): Database {
   return { ...db, settings: publicSettings(db.settings) };
 }

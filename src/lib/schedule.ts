@@ -3,17 +3,12 @@ import { dueCards } from "./srs";
 import { isExtra, isOptionalBlock } from "./scope";
 import type { PlanTaskKind, StudyPrefs, Subject } from "./types";
 
-// Calendario verso l'esame: distribuisce il lavoro rimasto (lezioni, esamini,
-// simulazione, ripasso) sui giorni che mancano. È ricalcolato ogni volta dal
-// lavoro ancora da fare, quindi se resti indietro (o vai avanti) si adatta da solo.
-
 export interface PlanTask {
   id: string;
   kind: PlanTaskKind;
   title: string;
   detail?: string;
   href: string;
-  /** Carico di lavoro stimato (1 ≈ una lezione media) */
   weight: number;
 }
 
@@ -32,7 +27,6 @@ export interface Schedule {
   daysLeft: number;
   studyDays: number;
   remainingWeight: number;
-  /** Carico medio per giorno di studio */
   perDay: number;
   days: ScheduleDay[];
 }
@@ -40,14 +34,12 @@ export interface Schedule {
 const PRIORITY_WEIGHT = { high: 1.5, medium: 1, low: 0.6 } as const;
 const QUIZ_WEIGHT = 0.8;
 const MOCK_WEIGHT = 2.5;
-/** Oltre questo carico giornaliero il piano è considerato "stretto" */
 const TIGHT_PER_DAY = 4;
 
 function mockDone(subject: Subject): boolean {
   return (subject.mockExams ?? []).some((m) => m.attempt?.passed);
 }
 
-/** Tutti i task possibili della materia (anche quelli già fatti), per risolvere gli id. */
 export function allTasks(subject: Subject): PlanTask[] {
   const base = `/subject/${subject.id}`;
   const tasks: PlanTask[] = [];
@@ -96,7 +88,6 @@ export function allTasks(subject: Subject): PlanTask[] {
   return tasks;
 }
 
-/** Un task è completato? (per "review" conta il giorno: fatto se hai ripassato le flashcard oggi) */
 export function isTaskDone(subject: Subject, taskId: string, today = todayStr()): boolean {
   const [kind, ref] = taskId.split(":");
   if (kind === "lesson") {
@@ -116,7 +107,6 @@ export function isTaskDone(subject: Subject, taskId: string, today = todayStr())
   return false;
 }
 
-/** Lavoro ancora da fare, nell'ordine del piano di studio. In modalità Esame le lezioni extra non contano. */
 export function remainingWork(subject: Subject): PlanTask[] {
   const map = new Map(allTasks(subject).map((t) => [t.id, t]));
   const out: PlanTask[] = [];
@@ -150,7 +140,6 @@ export function buildSchedule(subject: Subject, prefs: StudyPrefs, today = today
   const daysLeft = diffDays(today, subject.examDate);
   if (daysLeft < 0) return empty("exam-passed", "La data dell'esame è passata: aggiornala se devi ridarlo.");
   if (daysLeft === 0) {
-    // Giorno dell'esame: niente argomenti nuovi, solo un ripasso leggero
     return empty("exam-today", "Oggi c'è l'esame: niente argomenti nuovi, solo un ripasso leggero dei punti chiave. In bocca al lupo!", {
       days: [{ date: today, rest: false, tasks: [tasksById.get("review")!, ...(hasCards ? [tasksById.get("flashcards")!] : [])] }],
     });
@@ -161,17 +150,14 @@ export function buildSchedule(subject: Subject, prefs: StudyPrefs, today = today
     });
   }
 
-  // Giorni dall'oggi alla vigilia dell'esame
   const allDays: ScheduleDay[] = [];
   for (let i = 0; i < daysLeft; i++) {
     const date = addDays(today, i);
     allDays.push({ date, tasks: [], rest: prefs.restWeekdays.includes(weekday(date)) });
   }
-  // Se i giorni di riposo coprono tutto, si ignorano
   if (allDays.every((d) => d.rest)) allDays.forEach((d) => (d.rest = false));
   const study = allDays.filter((d) => !d.rest);
 
-  // Vigilia riservata al ripasso generale, simulazione ~2 giorni prima (se c'è tempo)
   let reviewDay: ScheduleDay | undefined;
   let mockDay: ScheduleDay | undefined;
   const workDays = [...study];
@@ -179,8 +165,6 @@ export function buildSchedule(subject: Subject, prefs: StudyPrefs, today = today
     reviewDay = workDays.pop();
     reviewDay!.tasks.push(tasksById.get("review")!);
   }
-  // Con abbastanza giorni la simulazione ha un giorno tutto suo; altrimenti
-  // entra in coda al lavoro e viene distribuita insieme al resto.
   const sequence = [...work];
   if (needMock) {
     if (workDays.length >= 5) mockDay = workDays.pop();
@@ -188,8 +172,6 @@ export function buildSchedule(subject: Subject, prefs: StudyPrefs, today = today
     else mockDay = reviewDay ?? study[study.length - 1];
   }
 
-  // Distribuzione proporzionale in ordine: ogni task va nel giorno in cui
-  // "inizia" sulla linea del carico cumulativo, così si parte già da oggi.
   const workWeight = sequence.reduce((n, t) => n + t.weight, 0);
   const slots = Math.max(1, workDays.length);
   const perDay = workWeight / slots;
@@ -201,7 +183,6 @@ export function buildSchedule(subject: Subject, prefs: StudyPrefs, today = today
   }
   if (mockDay) mockDay.tasks.push(tasksById.get("mock")!);
 
-  // Flashcard: oggi se ce ne sono in scadenza, e nei giorni rimasti vuoti
   if (hasCards) {
     for (const d of study) {
       const isToday = d.date === today;
@@ -230,11 +211,6 @@ export function buildSchedule(subject: Subject, prefs: StudyPrefs, today = today
   };
 }
 
-/**
- * Task di oggi. Il piano del giorno viene "fissato" al primo calcolo della
- * giornata (salvato in subject.dayPlan) così i task completati restano visibili
- * spuntati invece di sparire.
- */
 export function todayTasks(subject: Subject, prefs: StudyPrefs, today = todayStr()): { tasks: PlanTask[]; fresh: boolean } {
   const lookup = new Map(allTasks(subject).map((t) => [t.id, t]));
   if (subject.dayPlan?.date === today) {
@@ -245,15 +221,9 @@ export function todayTasks(subject: Subject, prefs: StudyPrefs, today = todayStr
   return { tasks: day && !day.rest ? day.tasks : [], fresh: true };
 }
 
-// ---------- Piano unico per più esami ----------
-
-/** Minuti stimati per un task di peso 1 (una lezione media). */
 export const MINUTES_PER_WEIGHT = 45;
-/** Le materie senza data d'esame riempiono la giornata solo fino a questa soglia. */
 const FREE_TIME_MINUTES = 120;
-/** Giorni mostrati se nessuna materia ha una data d'esame. */
 const NO_EXAM_HORIZON = 14;
-/** Sotto questa distanza dall'esame più vicino le altre materie rallentano. */
 const FOCUS_DAYS = 7;
 
 export interface GlobalTask extends PlanTask {
@@ -267,13 +237,11 @@ export interface GlobalDay {
   rest: boolean;
   tasks: GlobalTask[];
   minutes: number;
-  /** Materie con l'esame in questo giorno */
   exams: { id: string; name: string }[];
 }
 
 export interface GlobalSchedule {
   days: GlobalDay[];
-  /** Lavoro che non entra nel limite giornaliero prima dell'esame */
   overflow: GlobalTask[];
 }
 
@@ -285,22 +253,12 @@ function toGlobal(s: Subject, t: PlanTask): GlobalTask {
   return { ...t, subjectId: s.id, subjectName: s.name, minutes: Math.round(t.weight * MINUTES_PER_WEIGHT) };
 }
 
-/** Materie con un esame ancora da dare, dal più vicino. */
 export function subjectsWithExam(subjects: Subject[], today = todayStr()): Subject[] {
   return subjects
     .filter((s) => s.examDate && diffDays(today, s.examDate) >= 0)
     .sort((a, b) => a.examDate!.localeCompare(b.examDate!));
 }
 
-/**
- * Un solo piano per tutte le materie. Ogni materia con esame avanza al ritmo
- * "lavoro rimasto / giorni rimasti"; quando un altro esame è vicino rallenta,
- * ma solo in proporzione ai giorni che avrà a disposizione dopo quell'esame.
- * La vigilia è riservata alla materia dell'esame. Le materie senza data
- * riempiono il tempo libero.
- *
- * exclude: task (globalTaskKey) già assegnati altrove, da non ripianificare.
- */
 export function buildGlobalSchedule(
   subjects: Subject[],
   prefs: StudyPrefs,
@@ -309,7 +267,6 @@ export function buildGlobalSchedule(
 ): GlobalSchedule {
   const paced = distributeGlobal(subjects, prefs, today, exclude, false);
   if (!paced.overflow.length) return paced;
-  // Con il limite giornaliero il ritmo regolare non basta: si prova a riempire ogni giorno
   const filled = distributeGlobal(subjects, prefs, today, exclude, true);
   const left = (g: GlobalSchedule) => g.overflow.reduce((n, t) => n + t.minutes, 0);
   return left(filled) < left(paced) ? filled : paced;
@@ -318,9 +275,7 @@ export function buildGlobalSchedule(
 interface ExamTrack {
   subject: Subject;
   queue: GlobalTask[];
-  /** Giorni utili (YYYY-MM-DD) per il lavoro, in ordine */
   workDays: string[];
-  /** Lavoro "maturato" e non ancora assegnato (negativo = in anticipo) */
   credit: number;
 }
 
@@ -353,7 +308,6 @@ function distributeGlobal(
     day.tasks.push(task);
     day.minutes += task.minutes;
   };
-  // Un task più lungo del limite si accetta da solo, altrimenti non entrerebbe mai
   const fits = (day: GlobalDay, task: GlobalTask) => day.minutes + task.minutes <= limit || day.tasks.length === 0;
   const special = (s: Subject, id: string) => toGlobal(s, allTasks(s).find((t) => t.id === id)!);
   const pending = (s: Subject) =>
@@ -361,7 +315,6 @@ function distributeGlobal(
       .map((t) => toGlobal(s, t))
       .filter((t) => !exclude.has(globalTaskKey(t)));
 
-  // 1. Vigilia: l'ultimo giorno di studio prima dell'esame è solo di quella materia
   const reserved = new Map<string, Set<string>>();
   const studyBefore = new Map<string, string[]>();
   for (const s of withExam) {
@@ -371,12 +324,10 @@ function distributeGlobal(
     studyBefore.set(s.id, usable);
     const eve = usable[usable.length - 1];
     if (eve) reserved.set(eve, (reserved.get(eve) ?? new Set<string>()).add(s.id));
-    // Nessun giorno prima dell'esame: oggi si fa solo il ripasso leggero
     const review = special(s, "review");
     if (!exclude.has(globalTaskKey(review))) place(dayOf.get(eve ?? s.examDate!)!, review);
   }
 
-  // 2. Giorni utili e simulazione di ogni materia
   const mockDays = new Set<string>();
   const tracks: ExamTrack[] = withExam.map((s) => {
     const before = studyBefore.get(s.id)!;
@@ -400,7 +351,6 @@ function distributeGlobal(
     return { subject: s, queue, workDays, credit: 0 };
   });
 
-  // 3. Giorno per giorno, dall'esame più vicino
   for (const day of days) {
     for (const track of tracks) {
       const at = track.workDays.indexOf(day.date);
@@ -417,7 +367,6 @@ function distributeGlobal(
   }
   const overflow = tracks.flatMap((t) => t.queue);
 
-  // 4. Flashcard in scadenza oggi, e nei giorni di studio rimasti vuoti
   for (const s of [...withExam, ...withoutExam]) {
     const cards = special(s, "flashcards");
     if (!days[0].rest && dueCards(s.flashcards, today).length && !exclude.has(globalTaskKey(cards)) && fits(days[0], cards)) {
@@ -430,7 +379,6 @@ function distributeGlobal(
     if (s) place(day, special(s, "flashcards"));
   }
 
-  // 5. Materie senza data: a rotazione, solo nel tempo libero
   const freeQueues = withoutExam.map(pending);
   let turn = 0;
   for (const day of days) {
@@ -450,7 +398,6 @@ function distributeGlobal(
   return { days, overflow };
 }
 
-/** 1 = ritmo pieno; scende quando c'è un esame più vicino e resta tempo per recuperare dopo. */
 function focusFactor(track: ExamTrack, tracks: ExamTrack[], date: string, left: number): number {
   const nearest = tracks.find((t) => t.subject.examDate! > date);
   if (!nearest || nearest === track || nearest.subject.examDate === track.subject.examDate) return 1;
@@ -459,10 +406,6 @@ function focusFactor(track: ExamTrack, tracks: ExamTrack[], date: string, left: 
   return 1 - (1 - nearness) * (after / left);
 }
 
-/**
- * Task di oggi del piano unico. Come per la singola materia, vengono fissati
- * alla prima visualizzazione della giornata: quelli finiti restano spuntati.
- */
 export function todayGlobalTasks(
   subjects: Subject[],
   prefs: StudyPrefs,
@@ -478,16 +421,11 @@ export function todayGlobalTasks(
     });
   });
   if (subjects.every((s) => s.globalDayPlan?.date === today)) return { tasks: saved, fresh: false };
-  // Materia aggiunta o data cambiata in giornata: si ricalcola, tenendo ciò che è già stato fatto
   const done = saved.filter((t) => isTaskDone(byId.get(t.subjectId)!, t.id, today));
   const planned = buildGlobalSchedule(subjects, prefs, today, new Set(done.map(globalTaskKey))).days[0];
   return { tasks: [...done, ...planned.tasks], fresh: true };
 }
 
-/**
- * Colore della spunta: "studied" (verde) = lezione o ripasso fatti,
- * "passed" (blu) = esamino o simulazione superati, anche per le lezioni del blocco.
- */
 export function taskMark(subject: Subject, taskId: string, today = todayStr()): "todo" | "studied" | "passed" {
   if (!isTaskDone(subject, taskId, today)) return "todo";
   const [kind, ref] = taskId.split(":");

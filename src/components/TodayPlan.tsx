@@ -19,19 +19,16 @@ const ICON: Record<PlanTaskKind, typeof BookOpen> = {
   flashcards: Layers,
 };
 
-/** "Oggi fai questo": i task del giorno di una materia, da spuntare. */
 export default function TodayPlan({ subject, compact = false }: { subject: Subject; compact?: boolean }) {
   const prefs = useStore((s) => s.prefs);
   const updateSubject = useStore((s) => s.updateSubject);
   const today = todayStr();
   const { tasks, fresh } = todayTasks(subject, prefs, today);
 
-  // Fissa il piano di oggi alla prima visualizzazione della giornata
   useEffect(() => {
     if (fresh && subject.examDate) {
       updateSubject(subject.id, (s) => ({ ...s, dayPlan: { date: today, tasks: tasks.map((t) => t.id) } }));
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fresh, subject.id, subject.examDate, today]);
 
   if (!subject.examDate) return null;

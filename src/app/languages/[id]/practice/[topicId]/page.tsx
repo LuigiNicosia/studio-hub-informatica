@@ -82,7 +82,6 @@ export default function PracticePage() {
     return () => clearInterval(t);
   }, [running]);
 
-  // Ctrl+Invio: verifica / avanti (le funzioni sono dichiarazioni, quindi già disponibili)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!track || phase !== "run" || !(e.ctrlKey || e.metaKey) || e.key !== "Enter") return;
@@ -124,7 +123,6 @@ export default function PracticePage() {
     setBreakInfo(null);
     setPhase("run");
     show(list, 0);
-    // è pratica: parte il cronometro di concentrazione (pausa calcolata alla fine)
     const t = useTimer.getState();
     if (t.phase === "idle") t.startFlow({ lessonTitle: timerTitle });
   }
@@ -152,7 +150,6 @@ export default function PracticePage() {
 
   const elapsed = () => Math.max(1, Math.round((Date.now() - shownAt) / 1000));
 
-  /** Registra il risultato: storico, padronanza dell'argomento, flashcard se sbagliato. */
   function record(score: number, timeSec: number, review?: CodeReview) {
     if (!track || !drill) return;
     let before = 0;
@@ -210,7 +207,6 @@ export default function PracticePage() {
     else finish();
   }
 
-  /** Fine sessione: se hai lavorato abbastanza, pausa obbligatoria su misura. */
   function finish() {
     setPhase("summary");
     if (ended.current || !track) return;
@@ -233,7 +229,6 @@ export default function PracticePage() {
     notify("Sessione completata: pausa!", `Pausa di ${b.minutes} minuti.`);
   }
 
-  // ---------- setup ----------
   if (phase === "setup") {
     return (
       <div className="mx-auto max-w-3xl space-y-6 p-8">
@@ -290,7 +285,6 @@ export default function PracticePage() {
     );
   }
 
-  // ---------- riepilogo ----------
   if (phase === "summary") {
     const ok = rows.filter((r) => r.score >= 0.8).length;
     const inTime = rows.filter((r) => r.score >= 0.8 && r.timeSec <= r.drill.targetSec).length;
@@ -342,7 +336,6 @@ export default function PracticePage() {
     );
   }
 
-  // ---------- esercizio ----------
   if (!drill) return null;
   const k = KIND[drill.kind];
   const liveSec = outcome?.timeSec ?? selfGrade?.timeSec ?? Math.max(0, Math.round((now - shownAt) / 1000));

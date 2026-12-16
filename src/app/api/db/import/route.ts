@@ -7,10 +7,6 @@ import type { Database } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-/**
- * Importa un backup. Un file ricevuto da altri non è fidato: API key, comando CLI e
- * URL del server locale che contiene vengono ignorati, restano quelli attuali.
- */
 export async function POST(req: Request) {
   const body = await readJson(req, MAX_DB_BYTES);
   if (body.tooLarge) return NextResponse.json({ error: "file troppo grande (max 50 MB)" }, { status: 413 });

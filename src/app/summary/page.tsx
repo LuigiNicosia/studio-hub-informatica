@@ -10,10 +10,6 @@ import { Button, Card } from "@/components/ui";
 
 const fmtDate = (iso: string) => new Date(iso).toLocaleDateString("it-IT", { day: "numeric", month: "short", year: "numeric" });
 
-/**
- * "Riassunto a parole mie": un unico documento con, per ogni lezione,
- * il testo scritto in "Spiegalo tu" che ha superato la revisione dell'AI.
- */
 export default function SummaryPage() {
   const subjects = useStore((s) => s.subjects);
   const [filter, setFilter] = useState<string | null>(null);

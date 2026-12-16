@@ -20,7 +20,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => useTheme.getState().init(), []);
 
-  // Ricontrolla periodicamente lo stato del motore AI (es. LM Studio avviato dopo l'app).
   useEffect(() => {
     if (!loaded) return;
     const t = setInterval(() => void refreshAIStatus(), 30_000);

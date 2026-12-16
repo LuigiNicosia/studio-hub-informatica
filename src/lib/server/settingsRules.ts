@@ -3,11 +3,6 @@ import path from "node:path";
 import { z } from "zod";
 import { DEFAULT_SETTINGS, type AISettings, type ServerSettings } from "../types";
 
-// Regole di validazione delle impostazioni AI. Il server le applica sia quando
-// scrive sia quando legge db.json: un valore pericoloso (salvato da una versione
-// precedente, da un backup o da un'altra pagina web) non arriva mai a un processo
-// o a una richiesta di rete. Niente "server-only": il file è usato anche da npm test.
-
 export const DEFAULT_SERVER_SETTINGS: ServerSettings = (() => {
   const { hasAnthropicKey: _, ...rest } = DEFAULT_SETTINGS;
   return { ...rest, anthropicApiKey: "" };
@@ -16,12 +11,10 @@ export const DEFAULT_SERVER_SETTINGS: ServerSettings = (() => {
 const SHELL_CHARS = /[&|;<>^`$%"!\x00-\x1f]/;
 const CLAUDE_NAMES = new Set(["claude", "claude.exe", "claude.cmd"]);
 
-/** Percorso assoluto su un disco locale: esclude i percorsi di rete (\\server\...) e i dispositivi (\\?\...). */
 export function isLocalAbsolute(p: string): boolean {
   return process.platform === "win32" ? /^[a-z]:[\\/]/i.test(p) : path.isAbsolute(p);
 }
 
-/** true se è un percorso assoluto a un file esistente chiamato claude, claude.exe o claude.cmd. */
 export function isClaudeExecutable(p: string): boolean {
   if (SHELL_CHARS.test(p) || !isLocalAbsolute(p)) return false;
   if (!CLAUDE_NAMES.has(path.basename(p).toLowerCase())) return false;
@@ -34,7 +27,6 @@ export function isClaudeExecutable(p: string): boolean {
 
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
-/** Server LLM di casa autorizzati a mano in .env.local, es. "192.168.1.50:1234, pc-studio:11434". */
 export function parseAllowedHosts(raw: string | undefined): string[] {
   return (raw ?? "")
     .split(",")
@@ -42,7 +34,6 @@ export function parseAllowedHosts(raw: string | undefined): string[] {
     .filter((h) => /^([a-z0-9.-]+|\[[0-9a-f:]+\]):\d{1,5}$/.test(h));
 }
 
-/** URL normalizzato se punta a questo PC o a un host autorizzato, altrimenti null. */
 export function safeLocalUrl(value: string, allowedHosts: string[] = []): string | null {
   let url: URL;
   try {
@@ -57,7 +48,6 @@ export function safeLocalUrl(value: string, allowedHosts: string[] = []): string
   return `${url.origin}${url.pathname}`.replace(/\/+$/, "");
 }
 
-// Il nome del modello finisce tra gli argomenti della CLI: niente spazi, virgolette o trattino iniziale.
 const modelName = z
   .string()
   .trim()
@@ -67,11 +57,9 @@ const num = (min: number, max: number) => z.number().transform((n) => Math.min(m
 
 export interface SettingsCheck {
   settings: ServerSettings;
-  /** Valori rifiutati e sostituiti, da mostrare all'utente */
   warnings: string[];
 }
 
-/** Restituisce impostazioni sempre valide: ogni campo non ammesso torna al default. */
 export function sanitizeSettings(
   raw: unknown,
   allowedHosts: string[] = parseAllowedHosts(process.env.LOCAL_LLM_ALLOWED_HOSTS),
@@ -80,7 +68,6 @@ export function sanitizeSettings(
   const d = DEFAULT_SERVER_SETTINGS;
   const warnings: string[] = [];
 
-  /** Campo assente: default senza avviso. Campo non valido: default con avviso. */
   const pick = <T>(key: keyof ServerSettings, schema: z.ZodType<T, unknown>, warning: string): T => {
     const value = input[key];
     if (value === undefined || value === null || value === "") return d[key] as T;
@@ -90,7 +77,6 @@ export function sanitizeSettings(
     return d[key] as T;
   };
 
-  /** Numero intero: fuori dai limiti viene portato al limite più vicino, con avviso. */
   const int = (key: "maxTokens" | "maxContextChars", min: number, max: number, label: string): number => {
     const value = Math.round(pick(key, num(min, max), `${label}: valore non valido, uso ${d[key]}.`));
     const given = input[key];
@@ -151,10 +137,6 @@ export function sanitizeSettings(
   return { settings, warnings };
 }
 
-/**
- * Impostazioni in arrivo dal client (salvataggio o autosave). Per la chiave:
- * assente o vuota = resta quella salvata, null = cancellala, testo = sostituiscila.
- */
 export function mergeClientSettings(raw: unknown, current: ServerSettings, allowedHosts?: string[]): SettingsCheck {
   const checked = sanitizeSettings(raw, allowedHosts);
   const key = (raw as { anthropicApiKey?: unknown } | null | undefined)?.anthropicApiKey;
@@ -162,7 +144,6 @@ export function mergeClientSettings(raw: unknown, current: ServerSettings, allow
   return checked;
 }
 
-/** Import di un backup: chiave, comando CLI e URL del file vengono ignorati, restano quelli attuali. */
 export function mergeImportedSettings(raw: unknown, current: ServerSettings, allowedHosts?: string[]): SettingsCheck {
   return sanitizeSettings(
     {
@@ -176,7 +157,6 @@ export function mergeImportedSettings(raw: unknown, current: ServerSettings, all
   );
 }
 
-/** Versione per il browser: la chiave è sostituita da un booleano. */
 export function publicSettings(s: ServerSettings): AISettings {
   const { anthropicApiKey, ...rest } = s;
   return { ...rest, hasAnthropicKey: !!anthropicApiKey };

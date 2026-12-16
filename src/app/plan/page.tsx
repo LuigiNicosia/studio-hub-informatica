@@ -12,7 +12,6 @@ import { Button, Card } from "@/components/ui";
 
 const ICON: Record<PlanTaskKind, typeof BookOpen> = { lesson: BookOpen, quiz: Trophy, mock: GraduationCap, review: Repeat, flashcards: Layers };
 
-// Un colore per materia, nell'ordine in cui compaiono nella barra laterale
 const COLORS = [
   "bg-indigo-500/15 text-indigo-300",
   "bg-amber-500/15 text-amber-300",
@@ -35,17 +34,14 @@ export default function PlanPage() {
 
   const { tasks, fresh } = useMemo(() => todayGlobalTasks(subjects, prefs, today), [subjects, prefs, today]);
 
-  // Fissa il piano di oggi alla prima visualizzazione della giornata
   useEffect(() => {
     if (!fresh) return;
     for (const s of subjects) {
       const ids = tasks.filter((t) => t.subjectId === s.id).map((t) => t.id);
       updateSubject(s.id, (x) => ({ ...x, globalDayPlan: { date: today, tasks: ids } }));
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fresh, today]);
 
-  // I prossimi giorni partono da domani e danno per fatto ciò che è previsto oggi
   const upcoming = useMemo(() => {
     const once = tasks.filter((t) => t.kind === "lesson" || t.kind === "quiz" || t.kind === "mock");
     return buildGlobalSchedule(subjects, prefs, addDays(today, 1), new Set(once.map(globalTaskKey)));

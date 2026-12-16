@@ -1,8 +1,5 @@
 import { z } from "zod";
 
-// Schemi tolleranti: valori mancanti o "strani" vengono normalizzati invece
-// di far fallire l'intera generazione.
-
 const priority = z.enum(["high", "medium", "low"]).catch("medium");
 const str = z.string().catch("");
 

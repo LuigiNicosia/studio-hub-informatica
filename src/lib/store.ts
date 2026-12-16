@@ -37,12 +37,7 @@ interface StoreState {
 
   load: () => Promise<void>;
   refreshAIStatus: () => Promise<AIStatusState>;
-  /**
-   * Salva subito le impostazioni e attende il server, che può correggerle.
-   * apiKey: testo = sostituisci la chiave, null = cancellala, assente = non toccarla.
-   */
   saveSettings: (settings: AISettings, apiKey?: string | null) => Promise<{ settings: AISettings; warnings: string[] }>;
-  /** Importa un backup passando dalla validazione del server */
   importBackup: (data: unknown) => Promise<void>;
   replaceAll: (db: Pick<Database, "subjects" | "settings"> & { prefs?: StudyPrefs; languages?: LanguageTrack[] }) => void;
   prefs: StudyPrefs;
@@ -55,7 +50,6 @@ interface StoreState {
   updateLesson: (subjectId: string, lessonId: string, fn: (l: Lesson) => Lesson) => void;
   setLessonStatus: (subjectId: string, lessonId: string, status: Lesson["status"]) => void;
   addAttempt: (subjectId: string, blockId: string, attempt: QuizAttempt) => void;
-  /** ownerId: id di una materia o di un percorso di ripasso linguaggio */
   addFlashcards: (ownerId: string, cards: Flashcard[]) => void;
   updateFlashcard: (ownerId: string, card: Flashcard) => void;
   removeFlashcard: (ownerId: string, cardId: string) => void;
@@ -66,8 +60,6 @@ interface StoreState {
   deleteLanguage: (id: string) => void;
 }
 
-// ---------- helper immutabili ----------
-
 function mapLessonInSubject(s: Subject, lessonId: string, fn: (l: Lesson) => Lesson): Subject {
   let touched = false;
   const blocks = s.blocks.map((b) => {
@@ -77,8 +69,6 @@ function mapLessonInSubject(s: Subject, lessonId: string, fn: (l: Lesson) => Les
   });
   return touched ? { ...s, blocks } : s;
 }
-
-// ---------- persistenza ----------
 
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -91,7 +81,6 @@ interface SaveResult {
   warnings: string[];
 }
 
-/** Invia JSON al server e restituisce la risposta, o lancia il messaggio d'errore del server. */
 async function sendJson<T>(method: "PUT" | "POST", url: string, body: unknown): Promise<T> {
   const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const data = (await res.json().catch(() => ({}))) as T & { error?: string };
@@ -99,8 +88,6 @@ async function sendJson<T>(method: "PUT" | "POST", url: string, body: unknown): 
   return data;
 }
 
-// Le scritture partono una alla volta, così un autosave lento non può arrivare
-// dopo un salvataggio delle impostazioni e riportare i valori vecchi.
 let writing: Promise<unknown> = Promise.resolve();
 
 function enqueue<T>(job: () => Promise<T>): Promise<T> {
@@ -109,7 +96,6 @@ function enqueue<T>(job: () => Promise<T>): Promise<T> {
   return run;
 }
 
-/** La chiave viaggia solo quando l'utente la cambia: gli autosave non la contengono mai. */
 async function persist(get: () => StoreState, set: (p: Partial<StoreState>) => void, apiKey?: string | null): Promise<SaveResult> {
   set({ saveState: "saving" });
   try {
@@ -135,18 +121,15 @@ export const useStore = create<StoreState>()((set, get) => {
     cancelTimer();
     saveTimer = setTimeout(() => {
       saveTimer = null;
-      // L'errore è già segnalato da saveState
       enqueue(() => persist(get, set)).catch(() => {});
     }, 700);
   };
 
-  /** Applica una modifica e programma il salvataggio. */
   const commit = (partial: Partial<StoreState> | ((s: StoreState) => Partial<StoreState>)) => {
     set(partial);
     scheduleSave();
   };
 
-  /** Le flashcard possono stare in una materia o in un percorso linguaggio. */
   const updateDeck = (ownerId: string, fn: (cards: Flashcard[]) => Flashcard[]) => {
     if (get().subjects.some((x) => x.id === ownerId)) {
       get().updateSubject(ownerId, (s) => ({ ...s, flashcards: fn(s.flashcards ?? []) }));
@@ -230,7 +213,6 @@ export const useStore = create<StoreState>()((set, get) => {
     async importBackup(data) {
       cancelTimer();
       const db = await enqueue(() => sendJson<Database>("POST", "/api/db/import", data));
-      // Un autosave programmato durante l'import riscriverebbe i dati vecchi
       cancelTimer();
       set({ subjects: db.subjects, settings: { ...DEFAULT_SETTINGS, ...db.settings }, prefs: db.prefs, languages: db.languages, saveState: "saved" });
     },
@@ -310,8 +292,6 @@ export const useStore = create<StoreState>()((set, get) => {
   };
 });
 
-// ---------- selettori ----------
-
 export function findSubject(subjects: Subject[], id: string) {
   return subjects.find((s) => s.id === id);
 }
@@ -325,7 +305,6 @@ export function findLesson(subject: Subject | undefined, lessonId: string) {
   return undefined;
 }
 
-/** Lezione precedente/successiva nell'ordine globale della materia. */
 export function neighbours(subject: Subject, lessonId: string) {
   const flat = subject.blocks.flatMap((b) => b.lessons);
   const i = flat.findIndex((l) => l.id === lessonId);

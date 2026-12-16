@@ -10,7 +10,6 @@ const ACTIVE: Record<Confidence, string> = {
   3: "border-emerald-600 bg-emerald-500/15 text-emerald-300",
 };
 
-/** "Quanto sei sicuro?": da scegliere sotto ogni domanda prima di consegnare. */
 export default function ConfidencePicker({ value, onChange }: { value?: Confidence; onChange: (c: Confidence) => void }) {
   return (
     <div className="flex flex-wrap items-center gap-2 border-t border-zinc-800/70 pt-3 text-xs" role="group" aria-label="Quanto sei sicuro?">

@@ -10,7 +10,6 @@ const OPTIONS: { value: ThemeChoice; label: string; Icon: typeof Sun }[] = [
   { value: "system", label: "Sistema", Icon: Monitor },
 ];
 
-/** Selettore del tema: scuro, chiaro o come il sistema operativo. */
 export default function ThemeToggle({ withLabels = false }: { withLabels?: boolean }) {
   const choice = useTheme((s) => s.choice);
   const setChoice = useTheme((s) => s.setChoice);

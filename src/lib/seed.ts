@@ -1,9 +1,6 @@
 import { addDays, todayStr } from "./dates";
 import type { Subject } from "./types";
 
-// Contenuti precaricati: permettono di usare l'app (lezioni, diagrammi, mini-IDE,
-// esamini) anche senza alcun motore AI attivo. ID statici e deterministici.
-
 const T = "2026-01-01T00:00:00.000Z";
 
 export function seedSubjects(): Subject[] {
@@ -13,7 +10,6 @@ export function seedSubjects(): Subject[] {
       name: "Algoritmi e Strutture Dati (demo)",
       description: "Materia dimostrativa in modalità Esame: complessità, ricerca, strutture dati di base.",
       mode: "exam",
-      // date relative a oggi: il calendario e il piano unico si provano subito
       examDate: addDays(todayStr(), 7),
       materials: [],
       createdAt: T,
@@ -32,7 +28,6 @@ export function seedSubjects(): Subject[] {
           id: "demo_asd_b1",
           title: "Complessità e ricerca",
           description: "Come si misura il costo di un algoritmo e il primo algoritmo logaritmico.",
-          // Tentativo di esempio: mostra subito "Pensavi di saperlo" e la calibrazione
           attempts: [
             {
               id: "demo_att1",
@@ -135,7 +130,6 @@ Nella pratica contano anche le costanti nascoste: per n piccoli un algoritmo O(n
               kind: "coding",
               priority: "high",
               status: "todo",
-              // Un aiuto già chiesto: mostra l'elenco degli indizi anche con l'AI spenta
               code: {
                 language: "python",
                 code: "",

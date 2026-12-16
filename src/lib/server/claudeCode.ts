@@ -8,19 +8,13 @@ import type { ServerSettings } from "../types";
 import { AIError, type ChatMessage } from "./errors";
 import { isClaudeExecutable, isLocalAbsolute } from "./settingsRules";
 
-// Provider "Claude (abbonamento)": invece di chiamare l'API, esegue la CLI di
-// Claude Code in modalità non interattiva (`claude -p`). La CLI usa il login
-// claude.ai dell'utente, quindi le richieste rientrano nei limiti del piano
-// Pro/Max e non servono API key.
-
 const CALL_TIMEOUT_MS = 10 * 60_000;
 
-/** Ambiente del processo figlio: senza variabili che forzerebbero la fatturazione API. */
 function childEnv(): NodeJS.ProcessEnv {
   const env = { ...process.env };
   delete env.ANTHROPIC_API_KEY;
   delete env.ANTHROPIC_AUTH_TOKEN;
-  delete env.CLAUDECODE; // se l'app è avviata da dentro una sessione di Claude Code
+  delete env.CLAUDECODE;
   delete env.CLAUDE_CODE_ENTRYPOINT;
   return env;
 }
@@ -33,20 +27,13 @@ interface RunResult {
 
 const IS_WINDOWS = process.platform === "win32";
 
-/** Programma di sistema, con percorso completo: non dipende dal PATH né dalla cartella corrente. */
 function system32(name: string): string {
   return path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", name);
 }
 
-/**
- * Trova l'eseguibile della CLI. "claude" viene cercato nel PATH: su Windows prima
- * claude.exe (installer nativo), poi claude.cmd (npm). Si guardano solo cartelle
- * assolute, mai quella corrente.
- */
 function resolveExecutable(configured: string): string | null {
   if (configured !== "claude") {
     if (!isClaudeExecutable(configured)) return null;
-    // npm installa anche uno script "claude" senza estensione, che Windows non sa avviare
     if (IS_WINDOWS && !path.extname(configured)) {
       return [".exe", ".cmd"].map((ext) => configured + ext).find(isClaudeExecutable) ?? null;
     }
@@ -63,19 +50,14 @@ function resolveExecutable(configured: string): string | null {
   return null;
 }
 
-/** Argomento tra virgolette per cmd.exe: lì dentro restano speciali solo questi caratteri, che rifiutiamo. */
 function quoteForCmd(arg: string): string {
   if (/["%\r\n\0]/.test(arg)) throw new AIError("config", "Argomento non ammesso per Claude Code.");
   return `"${arg}"`;
 }
 
-/**
- * Avvia la CLI senza shell. Solo gli shim .cmd hanno bisogno di cmd.exe: riceve il
- * percorso già validato e argomenti scelti da noi (il testo libero passa da stdin).
- */
 function spawnClaude(file: string, args: string[]): ChildProcessWithoutNullStreams {
   const options = {
-    cwd: os.tmpdir(), // fuori dal progetto: niente CLAUDE.md o impostazioni di progetto
+    cwd: os.tmpdir(),
     env: childEnv(),
     windowsHide: true,
   };
@@ -84,7 +66,6 @@ function spawnClaude(file: string, args: string[]): ChildProcessWithoutNullStrea
   return spawn(system32("cmd.exe"), ["/d", "/v:off", "/s", "/c", `"${line}"`], { ...options, windowsVerbatimArguments: true });
 }
 
-/** Ferma la CLI. Su Windows kill() chiuderebbe solo cmd.exe, lasciando attivo il processo vero. */
 function stop(child: ChildProcessWithoutNullStreams) {
   if (!IS_WINDOWS || !child.pid) {
     child.kill();
@@ -120,7 +101,7 @@ function runOnce(file: string, args: string[], stdin: string | null, timeoutMs: 
       clearTimeout(timer);
       resolve({ stdout, stderr, code });
     });
-    child.stdin.on("error", () => {}); // processo già terminato: l'esito arriva da "close"
+    child.stdin.on("error", () => {});
     if (stdin !== null) child.stdin.end(stdin, "utf8");
     else child.stdin.end();
   });
@@ -161,7 +142,6 @@ interface CliResult {
 
 export async function chatClaudeCode(s: ServerSettings, messages: ChatMessage[]): Promise<string> {
   const { system, prompt } = toPrompt(messages);
-  // Il system prompt passa da un file temporaneo: evita problemi di quoting e di lunghezza della riga di comando.
   const sysFile = path.join(os.tmpdir(), `studio-hub-sys-${randomUUID()}.txt`);
   await fs.writeFile(sysFile, system || "Sei un assistente utile.", "utf8");
   const args = [
@@ -173,7 +153,7 @@ export async function chatClaudeCode(s: ServerSettings, messages: ChatMessage[])
     "--system-prompt-file",
     sysFile,
     "--tools",
-    "", // nessuno strumento: Claude risponde soltanto, non legge né modifica file
+    "",
     "--no-session-persistence",
     "--strict-mcp-config",
   ];
@@ -182,9 +162,7 @@ export async function chatClaudeCode(s: ServerSettings, messages: ChatMessage[])
     let parsed: CliResult | null = null;
     try {
       parsed = JSON.parse(stdout.trim()) as CliResult;
-    } catch {
-      /* output non JSON: gestito sotto */
-    }
+    } catch {}
     if (!parsed) {
       const detail = (stderr || stdout).trim().slice(0, 100);
       if (/log ?in|not logged|authenticat/i.test(detail)) {
@@ -211,10 +189,8 @@ export interface ClaudeCodeAuth {
   subscriptionType?: string;
 }
 
-// `claude auth status` costa circa un secondo: il risultato viene tenuto in cache.
 let authCache: { key: string; at: number; value: ClaudeCodeAuth } | null = null;
 const AUTH_TTL_MS = 2 * 60_000;
-/** Controllo in corso: più richieste di stato insieme avviano un solo processo. */
 let authPending: { key: string; value: Promise<ClaudeCodeAuth> } | null = null;
 
 export async function claudeCodeAuthStatus(s: ServerSettings): Promise<ClaudeCodeAuth> {

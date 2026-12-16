@@ -48,10 +48,6 @@ const fmt = (sec: number) => (sec < 60 ? `${sec}s` : `${Math.floor(sec / 60)}m $
 const scoreTone = (s: number) => (s >= 85 ? "text-emerald-400" : s >= 65 ? "text-amber-300" : "text-red-400");
 const draftKey = (lessonId: string) => `studio-hub:recall-draft:${lessonId}`;
 
-/**
- * "Spiegalo tu": la lezione sparisce, lo studente scrive ciò che ha capito
- * (potendo sbirciare gli appunti, che vengono contati) e l'AI valuta la logica.
- */
 export default function RecallView({ subject, lesson, onExit }: { subject: Subject; lesson: Lesson; onExit: () => void }) {
   const settings = useStore((s) => s.settings);
   const aiOnline = useStore((s) => s.ai.online);
@@ -59,7 +55,6 @@ export default function RecallView({ subject, lesson, onExit }: { subject: Subje
   const addFlashcards = useStore((s) => s.addFlashcards);
 
   const saveState = useStore((s) => s.saveState);
-  // La bozza vive nei dati dell'app (data/db.json); quella vecchia nel browser serve solo da ripiego.
   const [text, setText] = useState(
     () => lesson.recallDraft?.text ?? (typeof window !== "undefined" ? (localStorage.getItem(draftKey(lesson.id)) ?? "") : ""),
   );
@@ -90,7 +85,6 @@ export default function RecallView({ subject, lesson, onExit }: { subject: Subje
     return () => clearInterval(t);
   }, [attempt]);
 
-  // Salvataggio mentre scrivi: dopo mezzo secondo di pausa la bozza va nei dati dell'app.
   function saveDraft(value: string) {
     const at = nowIso();
     updateLesson(subject.id, lesson.id, (l) => ({ ...l, recallDraft: value.trim() ? { text: value, updatedAt: at } : undefined }));
@@ -105,7 +99,6 @@ export default function RecallView({ subject, lesson, onExit }: { subject: Subje
       saveDraft(value);
     }, 500);
   }
-  // Uscendo dalla schermata (o cambiando lezione) si salva subito quello che resta in sospeso.
   const flushRef = useRef<() => void>(() => {});
   flushRef.current = () => {
     if (draftTimer.current) {
@@ -154,7 +147,6 @@ export default function RecallView({ subject, lesson, onExit }: { subject: Subje
       };
       if (draftTimer.current) clearTimeout(draftTimer.current);
       draftTimer.current = null;
-      // il testo diventa un tentativo valutato: la bozza non serve più
       updateLesson(subject.id, lesson.id, (l) => ({ ...l, recalls: [...(l.recalls ?? []), a], recallDraft: undefined }));
       setDraftSavedAt(null);
       const known = new Set((subject.flashcards ?? []).map((c) => c.sourceRef));
@@ -238,7 +230,6 @@ export default function RecallView({ subject, lesson, onExit }: { subject: Subje
     </Card>
   );
 
-  // ---------- risultato ----------
   if (attempt) {
     const r = attempt.result;
     return (
@@ -382,7 +373,6 @@ export default function RecallView({ subject, lesson, onExit }: { subject: Subje
     );
   }
 
-  // ---------- scrittura ----------
   const notesOpen = peeking && !!content;
   return (
     <div ref={split.containerRef} className="flex min-h-0 flex-1">

@@ -7,7 +7,6 @@ import { ProgressBar } from "./ui";
 
 const SKILL_LABEL: Record<QuestionSkill, string> = { recall: "Memoria", reasoning: "Ragionamento", transfer: "Applicazione a casi nuovi" };
 
-/** Punteggio diviso per abilità; le domande senza skill (quelle più vecchie) non contano. */
 export function SkillBreakdown({ questions, results }: { questions: QuizQuestion[]; results: QuestionResult[] }) {
   const byId = new Map(results.map((r) => [r.questionId, r]));
   const rows = (Object.keys(SKILL_LABEL) as QuestionSkill[]).flatMap((skill) => {
@@ -35,7 +34,6 @@ export function SkillBreakdown({ questions, results }: { questions: QuizQuestion
   );
 }
 
-/** Rimando alla lezione da cui nasce la domanda. */
 export function QuestionLessonLink({ subject, question }: { subject: Subject; question: QuizQuestion }) {
   const lesson = question.lessonId ? subject.blocks.flatMap((b) => b.lessons).find((l) => l.id === question.lessonId) : undefined;
   if (!lesson) return null;

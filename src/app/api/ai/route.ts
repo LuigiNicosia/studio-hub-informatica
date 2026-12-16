@@ -10,7 +10,6 @@ export const maxDuration = 600;
 
 const MAX_BODY_BYTES = 10 * 1024 * 1024;
 
-// `settings` nel corpo, se c'è, viene ignorato: contano solo db.json e .env.local.
 const BodySchema = z.object({
   messages: z
     .array(z.object({ role: z.enum(["system", "user", "assistant"]), content: z.string() }))
@@ -18,7 +17,6 @@ const BodySchema = z.object({
     .max(200),
 });
 
-// Al massimo 2 chiamate insieme per provider; le altre aspettano il proprio turno.
 const limiters = new Map<AIProvider, Limiter>();
 function limiterFor(provider: AIProvider): Limiter {
   let l = limiters.get(provider);

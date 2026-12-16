@@ -3,11 +3,6 @@
 import { create } from "zustand";
 import { THEME_KEY as KEY } from "./themeScript";
 
-// Tema chiaro/scuro. La scelta è salvata nel browser; "system" segue il
-// sistema operativo. L'attributo data-theme su <html> viene impostato già
-// prima del primo disegno da THEME_INIT_SCRIPT (themeScript.ts, in layout.tsx), così non c'è
-// il "lampo" del tema sbagliato al caricamento.
-
 export type ThemeChoice = "dark" | "light" | "system";
 export type ResolvedTheme = "dark" | "light";
 
@@ -30,7 +25,6 @@ interface ThemeState {
   choice: ThemeChoice;
   resolved: ResolvedTheme;
   setChoice: (c: ThemeChoice) => void;
-  /** Da chiamare una volta lato client: legge la scelta e ascolta il tema di sistema */
   init: () => () => void;
 }
 

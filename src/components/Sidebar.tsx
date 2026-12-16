@@ -55,8 +55,6 @@ export default function Sidebar() {
   const today = todayStr();
   const dueTotal = [...subjects, ...languages].reduce((n, s) => n + dueCards(s.flashcards, today).length, 0);
 
-  // La sidebar è montata solo nel browser (AppShell mostra "Caricamento…" finché i dati non arrivano),
-  // quindi si può leggere subito la preferenza salvata senza differenze di idratazione.
   const [collapsed, setCollapsed] = useState(() => typeof window !== "undefined" && localStorage.getItem(COLLAPSED_KEY) === "1");
   const toggleCollapsed = useCallback(() => {
     setCollapsed((c) => {
@@ -69,8 +67,6 @@ export default function Sidebar() {
     if (activeSubjectId) setOpen((o) => ({ ...o, [activeSubjectId]: true }));
   }, [activeSubjectId]);
 
-  // Ctrl+\ (o Cmd+\) apre/chiude la barra, tranne mentre si scrive.
-  // Non Ctrl+B: nelle lezioni di programmazione serve già a nascondere la consegna.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key !== "\\") return;

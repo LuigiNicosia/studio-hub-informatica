@@ -17,10 +17,6 @@ export interface ExtractProgressEvent {
   ocr: boolean;
 }
 
-/**
- * Invia i file a /api/extract e legge la risposta NDJSON riga per riga,
- * notificando l'avanzamento (utile per l'OCR, che richiede tempo).
- */
 export async function extractFiles(
   files: File[],
   ocr: OcrMode,

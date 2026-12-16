@@ -14,10 +14,6 @@ import { Button, Card, ErrorBox } from "./ui";
 
 const input = "w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm outline-none focus:border-indigo-500";
 
-/**
- * Test di partenza: poche domande veloci per argomento. Il punteggio di ogni
- * argomento diventa la sua padronanza iniziale; le risposte sbagliate diventano flashcard.
- */
 export default function LanguageDiagnostic({ track, onDone }: { track: LanguageTrack; onDone: () => void }) {
   const settings = useStore((s) => s.settings);
   const aiOnline = useStore((s) => s.ai.online);
@@ -42,7 +38,6 @@ export default function LanguageDiagnostic({ track, onDone }: { track: LanguageT
       if (r.aiError) setError(`Correzione AI non riuscita, uso la stima offline: ${r.aiError}`);
       setResults(r.results);
 
-      // punteggio medio per argomento → padronanza iniziale
       const perTopic = new Map<string, number[]>();
       r.results.forEach((res) => {
         const t = diag.topicOf[res.questionId];
@@ -60,7 +55,6 @@ export default function LanguageDiagnostic({ track, onDone }: { track: LanguageT
         diagnostic: { ...diag, done: { date: nowIso(), score: Math.round(total * 100) } },
       }));
 
-      // gli errori diventano flashcard
       const wrong = diag.questions.filter((q) => !r.results.find((x) => x.questionId === q.id)?.correct);
       const known = new Set((track.flashcards ?? []).map((c) => c.sourceRef));
       addFlashcards(

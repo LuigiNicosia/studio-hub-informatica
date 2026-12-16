@@ -78,14 +78,12 @@ export default function LanguageTrackPage() {
 
   const makeTest = () =>
     run("test", async () => {
-      // percorso creato senza AI: si generano argomenti mirati + test
       const lessons = (detectLanguages(subjects).find((d) => d.language === track.language)?.lessons ?? []).map(
         (l) => `${l.title} (${l.subject})`,
       );
       const { topics, diagnostic } = await setupLanguageTrack(settings, label, lessons, track.topics.map((t) => t.title));
       const keepTopics = track.attempts.length > 0;
       if (keepTopics) {
-        // ci sono già esercizi legati agli argomenti: si tengono e si usa solo il test, ricollegando per titolo
         const byTitle = new Map(track.topics.map((t) => [t.title.toLowerCase(), t.id]));
         const topicOf: Record<string, string> = {};
         Object.entries(diagnostic.topicOf).forEach(([qid, tid], i) => {

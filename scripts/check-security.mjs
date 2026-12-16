@@ -1,4 +1,3 @@
-// Verifica delle regole di sicurezza (npm test): impostazioni, import, accesso alle rotte, code.
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { registerHooks } from "node:module";
@@ -192,7 +191,6 @@ test("coda: mai più lavori insieme del massimo, e rifiuto quando è piena", asy
   await Promise.all(jobs);
   assert.equal(peak, 2);
 
-  // Un lavoro fallito o annullato in coda libera comunque il posto
   const one = new Limiter(1, 5);
   const ctrl = new AbortController();
   const failing = assert.rejects(one.run(() => Promise.reject(new Error("errore"))));

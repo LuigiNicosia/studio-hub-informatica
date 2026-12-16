@@ -1,5 +1,3 @@
-// Verifica del piano unico e dei calcoli locali (npm test). Nessuna dipendenza:
-// Node >= 22.18 legge direttamente i file TypeScript, qui si aggiunge solo l'estensione agli import.
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import test from "node:test";
@@ -20,7 +18,7 @@ const { subjectProgress, nextLesson } = await import("../src/lib/progress.ts");
 const { coreQuestions, splitBeyond } = await import("../src/lib/scope.ts");
 const { DEFAULT_PREFS } = await import("../src/lib/types.ts");
 
-const TODAY = "2026-03-02"; // lunedì
+const TODAY = "2026-03-02";
 const prefs = { ...DEFAULT_PREFS };
 
 function subject(id, examInDays, lessons = 12) {
@@ -59,7 +57,6 @@ function dump(g) {
   }
 }
 
-/** Ogni lavoro compare una volta sola e prima del suo esame. */
 function assertComplete(g, subjects) {
   const keys = g.days.flatMap((d) => d.tasks).filter((t) => t.kind !== "flashcards").map(globalTaskKey);
   assert.equal(new Set(keys).size, keys.length, "nessun task doppio");

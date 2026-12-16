@@ -79,13 +79,11 @@ export class AIRequestError extends Error {
   ) {
     super(message);
   }
-  /** true se il motore AI non è raggiungibile/attivo (=> modalità offline) */
   get isUnavailable() {
     return ["offline", "disabled", "config"].includes(this.code);
   }
 }
 
-/** Provider, modello e chiave li legge il server da db.json: qui si mandano solo i messaggi. */
 export async function callAI(messages: ChatMessage[]): Promise<string> {
   let res: Response;
   try {
@@ -103,10 +101,6 @@ export async function callAI(messages: ChatMessage[]): Promise<string> {
   return data.text;
 }
 
-/**
- * Chiede al modello un JSON e lo valida con uno schema zod.
- * Se la risposta non è valida, fa un tentativo di "riparazione" chiedendo al modello di correggerla.
- */
 async function callJson<S extends z.ZodType>(
   system: string,
   user: string,
@@ -152,9 +146,6 @@ function toDiagram(d: { title: string; mermaid: string; caption: string }, varia
   return { id: uid("dg"), title: d.title || "Diagramma", mermaid: cleanMermaid(d.mermaid), caption: d.caption, variant, createdAt: nowIso() };
 }
 
-// ---------- Lettura slide per slide (map) ----------
-
-/** Raggruppa le slide (o pezzi di testo) in lotti che stanno nel budget di una richiesta. */
 function batchForDigest(text: string, batchChars: number): { batches: string[]; hasSlides: boolean } {
   const slides = splitSlides(text);
   const units = slides.length ? slides : text.split(/\n{2,}/);
@@ -173,11 +164,6 @@ function batchForDigest(text: string, batchChars: number): { batches: string[]; 
   return { batches, hasSlides: slides.length > 0 };
 }
 
-/**
- * Fa leggere all'AI un materiale intero, a lotti di slide, e ne ottiene una
- * sintesi "Slide N: ..." per ogni slide. Serve quando il materiale non entra
- * tutto in un singolo prompt: così nessuna slide viene scartata.
- */
 export async function digestMaterial(
   settings: AISettings,
   material: Material,
@@ -211,14 +197,6 @@ export async function digestMaterial(
   return out.join("\n");
 }
 
-// ---------- Piano di studio ----------
-
-/**
- * Prepara il contesto per il piano. Se tutti i materiali stanno nel budget li
- * passa interi; altrimenti fa leggere all'AI ogni materiale lungo slide per
- * slide (map) e costruisce il piano sulle sintesi (reduce).
- * Restituisce anche le sintesi nuove, da salvare sul materiale.
- */
 async function buildPlanContext(
   settings: AISettings,
   materials: Material[],
@@ -240,7 +218,6 @@ async function buildPlanContext(
     }
     sections.push(`--- [${m.name} · ${MATERIAL_KIND_LABEL[m.kind]}${m.text.length > 3_000 ? " · sintesi slide per slide" : ""}] ---\n${body}`);
   }
-  // Se anche le sintesi superano il budget, ogni materiale viene ridotto in proporzione
   let context = sections.join("\n\n");
   if (context.length > budget) {
     const share = Math.floor(budget / sections.length);
@@ -259,8 +236,6 @@ export async function generatePlan(
   const plan = await callJson(tutorSystem(input.mode), planPrompt({ ...input, context }), PlanSchema);
   return { plan, digests };
 }
-
-// ---------- Lezione ----------
 
 export async function generateLesson(
   settings: AISettings,
@@ -294,8 +269,6 @@ export async function generateLesson(
   };
 }
 
-// ---------- Diagrammi ----------
-
 export async function generateDiagramVariant(
   settings: AISettings,
   mode: StudyMode,
@@ -316,8 +289,6 @@ export async function repairDiagram(settings: AISettings, diagram: Diagram, erro
   const r = await callJson(tutorSystem("knowledge"), diagramRepairPrompt(diagram.mermaid, error), DiagramSchema);
   return cleanMermaid(r.mermaid);
 }
-
-// ---------- Correzione codice ----------
 
 export async function reviewCode(
   settings: AISettings,
@@ -355,8 +326,6 @@ export async function reviewCode(
   };
 }
 
-// ---------- Indizi a livelli ----------
-
 export type HintLevel = 1 | 2 | 3;
 
 const MAX_HINT_CHARS = 400;
@@ -367,20 +336,14 @@ const GENERIC_HINT: Record<HintLevel, string> = {
   3: "Procedi così:\n1. gestisci il caso vuoto o più semplice;\n2. prepara le variabili di partenza;\n3. ripeti il passo principale finché serve, aggiornandole;\n4. restituisci il risultato, anche quando non trovi nulla.",
 };
 
-/** Un indizio è accettabile se non svela codice (e, ai livelli 1-2, se è breve). */
 export function isHintAcceptable(hint: string, level: HintLevel, referenceSolution = ""): boolean {
   if (level < 3) return !/```|~~~/.test(hint) && hint.length <= MAX_HINT_CHARS;
-  // Livello 3: lo pseudocodice va bene, ma non deve ricopiare la soluzione
   const norm = (s: string) => s.replace(/#.*$|\/\/.*$/, "").replace(/\s+/g, "");
   const solution = new Set(referenceSolution.split("\n").map(norm).filter((l) => l.length >= 6));
   const copied = hint.split("\n").filter((l) => solution.has(norm(l))).length;
   return copied < 3 && !/```(?!\s*(?:text|txt|pseudo\w*|plaintext)?\s*\n)/i.test(hint.replace(/\n```\s*(?=\n|$)/g, "\n"));
 }
 
-/**
- * Indizio per chi è bloccato: 1 = domanda, 2 = concetto o riga, 3 = pseudocodice.
- * Se il modello svela troppo si riprova una volta, poi si usa un indizio generico.
- */
 export async function getHint(
   settings: AISettings,
   exercise: CodingExercise,
@@ -397,35 +360,24 @@ export async function getHint(
   try {
     const second = await ask(true);
     if (isHintAcceptable(second, level, exercise.referenceSolution)) return second;
-  } catch {
-    /* si ripiega sull'indizio generico */
-  }
+  } catch {}
   return GENERIC_HINT[level];
 }
 
-// ---------- Esamino ----------
-
 export async function generateQuiz(settings: AISettings, subject: Subject, fullBlock: Block): Promise<Quiz> {
-  // In modalità Esame le lezioni extra restano fuori dall'esamino
   const block: Block = { ...fullBlock, lessons: coreLessons(subject.mode, fullBlock) };
   const context = selectRelevantContext(
     subject.materials,
     `${block.title} ${block.lessons.map((l) => l.title).join(" ")}`,
     Math.floor(settings.maxContextChars * 0.6),
   );
-  // Rigenerando, le domande attuali vengono passate al modello perché ne crei di nuove
   const previous = (block.quiz?.questions ?? []).map((q) => q.prompt.replace(/\s+/g, " ").slice(0, 240));
   const r = await callJson(tutorSystem(subject.mode), quizPrompt(subject, block, context, previous), QuizSchema);
   return { questions: toQuizQuestions(r.questions, block.lessons), passThreshold: 0.6, generatedAt: nowIso() };
 }
 
-/**
- * Converte le domande validate in QuizQuestion (scelte multiple malformate → risposta breve).
- * I lessonId che non corrispondono a una lezione reale vengono scartati.
- */
 function toQuizQuestions(raw: QuizResult["questions"], lessons: Lesson[] = []): QuizQuestion[] {
   const ids = new Set(lessons.map((l) => l.id));
-  // i modelli piccoli a volte ricopiano anche "[id: …]"
   const lessonRef = (v?: string | null) => {
     const id = (v ?? "").replace(/^\[?\s*(?:id:)?\s*/i, "").replace(/\s*\]?\s*$/, "");
     return ids.has(id) ? id : undefined;
@@ -446,7 +398,6 @@ function toQuizQuestions(raw: QuizResult["questions"], lessons: Lesson[] = []): 
         const options = (q.options ?? []).filter(Boolean);
         const idx = q.correctIndex ?? -1;
         if (options.length < 2 || idx < 0 || idx >= options.length) {
-          // scelta multipla malformata: la trasformiamo in domanda breve
           return { ...base, type: "short" as const };
         }
         return { ...base, type: "multiple" as const, options, correctIndex: idx, expected: q.expected || options[idx] };
@@ -456,8 +407,6 @@ function toQuizQuestions(raw: QuizResult["questions"], lessons: Lesson[] = []): 
     .filter((q) => q.prompt.trim().length > 0);
 }
 
-// ---------- Flashcard ----------
-
 export async function generateFlashcards(settings: AISettings, subject: Subject, lesson: Lesson): Promise<Flashcard[]> {
   const r = await callJson(tutorSystem(subject.mode), flashcardsPrompt(subject, lesson), FlashcardsSchema);
   return r.cards
@@ -466,8 +415,6 @@ export async function generateFlashcards(settings: AISettings, subject: Subject,
       newCard({ front: c.front, back: c.back, code: c.code ?? undefined, source: "lesson", sourceRef: lesson.id, lessonTitle: lesson.title }),
     );
 }
-
-// ---------- Simulazione d'esame ----------
 
 export interface MockExamOptions {
   questionCount: number;
@@ -480,7 +427,6 @@ export async function generateMockExam(
   opts: MockExamOptions,
 ): Promise<MockExam> {
   const subject = coreSubject(fullSubject);
-  // I testi d'esame del docente hanno la precedenza: definiscono stile e formato
   const examMaterials = subject.materials.filter((m) => m.kind === "past-exam");
   const pastExams = selectRelevantContext(examMaterials, "", Math.floor(settings.maxContextChars * 0.5));
   const others = subject.materials.filter((m) => m.kind !== "past-exam");
@@ -494,10 +440,6 @@ export async function generateMockExam(
   return { id: uid("mock"), createdAt: nowIso(), source: "ai", durationMin: opts.durationMin, questions: toQuizQuestions(r.questions, subject.blocks.flatMap((b) => b.lessons)) };
 }
 
-/**
- * Simulazione senza AI: pesca dalle domande degli esamini già generati,
- * coprendo tutti i blocchi a rotazione e mescolando l'ordine.
- */
 export function composeOfflineMockExam(subject: Subject, opts: MockExamOptions): MockExam | null {
   const pools = coreSubject(subject).blocks
     .map((b) => coreQuestions(subject, b.quiz?.questions ?? []).sort(() => Math.random() - 0.5))
@@ -519,7 +461,6 @@ export function composeOfflineMockExam(subject: Subject, opts: MockExamOptions):
   };
 }
 
-/** Voto in trentesimi da una percentuale (31 = 30 e lode). */
 export function gradeOutOf30(score: number): number {
   if (score >= 97) return 31;
   return Math.round((score / 100) * 30);
@@ -529,11 +470,6 @@ function normalizeOutput(s: string): string {
   return s.trim().replace(/\r/g, "").replace(/[ \t]+/g, " ").replace(/\s*\n\s*/g, "\n").toLowerCase();
 }
 
-/**
- * Corregge un esamino. Scelta multipla e output di codice vengono corretti in modo
- * deterministico; le risposte aperte/brevi dall'AI se disponibile, altrimenti con
- * un'euristica offline chiaramente segnalata.
- */
 export async function gradeQuiz(
   settings: AISettings,
   mode: StudyMode,
@@ -599,7 +535,6 @@ export async function gradeQuiz(
     }
   }
 
-  // Fallback offline per ciò che l'AI non ha corretto
   for (const q of needsAI) {
     if (results.has(q.id)) continue;
     const sim = keywordSimilarity(answers[q.id] ?? "", q.expected);
@@ -616,9 +551,6 @@ export async function gradeQuiz(
   return { results: quiz.questions.map((q) => results.get(q.id)!), aiUsed, aiError };
 }
 
-// ---------- Ripasso linguaggi ----------
-
-/** Argomenti del ripasso + test di partenza (2 domande per argomento). */
 export async function setupLanguageTrack(
   settings: AISettings,
   label: string,
@@ -668,7 +600,6 @@ export async function generateDrills(
   );
   const byId = new Map(topics.map((t) => [t.topic.id, t]));
   return r.drills.map((d, i) => {
-    // se il modello sbaglia l'id dell'argomento, si assegna a rotazione
     const t = byId.get(d.topic) ?? topics[i % topics.length];
     return {
       id: uid("drill"),
@@ -685,7 +616,6 @@ export async function generateDrills(
   });
 }
 
-/** Correzione di un esercizio "write"/"fix" con lo stesso revisore delle lezioni pratiche. */
 export async function reviewDrill(settings: AISettings, drill: Drill, language: string, code: string): Promise<CodeReview> {
   const pseudoLesson: Lesson = {
     id: drill.id,
@@ -722,12 +652,6 @@ export async function generateLanguageFlashcards(
     .map((c) => newCard({ front: c.front, back: c.back, code: c.code ?? undefined, source: "lesson", sourceRef: topic.id, lessonTitle: `${label} · ${topic.title}` }));
 }
 
-// ---------- Spiegalo tu ----------
-
-/**
- * Valuta la rielaborazione scritta dallo studente. Con l'AI: concetti, errori
- * citati e domanda di verifica. Senza AI: stima della copertura dei punti chiave.
- */
 export async function evaluateRecall(
   settings: AISettings,
   subject: Subject,
@@ -781,7 +705,6 @@ function offlineRecall(lesson: Lesson, text: string): RecallResult {
   };
 }
 
-/** Corregge la risposta alla domanda di verifica (AI, con stima offline di riserva). */
 export async function gradeFollowUp(
   settings: AISettings,
   mode: StudyMode,
@@ -794,7 +717,6 @@ export async function gradeFollowUp(
   return { score: r.results[0].score, feedback: r.results[0].feedback };
 }
 
-/** Gli errori di comprensione diventano flashcard. */
 export function cardsFromRecall(lesson: Lesson, result: RecallResult): Flashcard[] {
   const cards = result.misconceptions.map((m, i) =>
     newCard({

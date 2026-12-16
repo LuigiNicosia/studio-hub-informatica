@@ -7,7 +7,6 @@ import { DEFAULT_PREFS, type Database } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-/** Il database senza API key: al suo posto c'è `hasAnthropicKey`. */
 export async function GET() {
   try {
     return NextResponse.json(publicDb(await readDb()));
@@ -35,8 +34,6 @@ export async function PUT(req: Request) {
         subjects: data.subjects,
         settings: checked.settings,
         prefs: { ...DEFAULT_PREFS, ...(data.prefs ?? {}) },
-        // Un client vecchio (scheda aperta prima dell'aggiornamento) non manda i
-        // linguaggi: in quel caso si conservano quelli già salvati.
         languages: data.languages ?? current.languages,
       };
     });
@@ -46,5 +43,4 @@ export async function PUT(req: Request) {
   }
 }
 
-/** Usato da navigator.sendBeacon alla chiusura della pagina. */
 export const POST = PUT;

@@ -28,7 +28,6 @@ export default function LessonPage() {
 
   const found = findLesson(subject, lessonId);
 
-  // Aprire una lezione con contenuto la segna "in corso"
   useEffect(() => {
     if (subject && found?.lesson.content && found.lesson.status === "todo") {
       setLessonStatus(subject.id, found.lesson.id, "in-progress");
@@ -37,7 +36,6 @@ export default function LessonPage() {
 
   useEffect(() => {
     setError(null);
-    // ?spiegalo=1 (dal riassunto) apre direttamente "Spiegalo tu"
     setRecall(new URLSearchParams(window.location.search).has("spiegalo"));
   }, [lessonId]);
 
@@ -75,7 +73,6 @@ export default function LessonPage() {
     if (!subject) return;
     updateLesson(subject.id, lesson.id, (l) => ({ ...l, scope: extra ? "core" : "extra" }));
     if (extra) return;
-    // Diventata facoltativa: esce anche dai piani già fissati per oggi
     const drop = (p?: DayPlan) => p && { ...p, tasks: p.tasks.filter((t) => t !== `lesson:${lesson.id}`) };
     updateSubject(subject.id, (s) => ({ ...s, dayPlan: drop(s.dayPlan), globalDayPlan: drop(s.globalDayPlan) }));
   }

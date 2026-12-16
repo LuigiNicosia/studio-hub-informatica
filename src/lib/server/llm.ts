@@ -5,14 +5,8 @@ import { AIError, type ChatMessage } from "./errors";
 import { chatClaudeCode, claudeCodeAuthStatus } from "./claudeCode";
 import { DEFAULT_SERVER_SETTINGS, sanitizeSettings } from "./settingsRules";
 
-// Adapter LLM lato server. Le impostazioni vengono lette da db.json e .env.local,
-// mai dalla richiesta: chi chiama l'API non può scegliere il comando da eseguire
-// né l'indirizzo da contattare. Passare dal server evita anche i problemi di CORS
-// con i server locali e tiene la API key fuori dal browser.
-
 export { AIError, type AIErrorCode, type ChatMessage } from "./errors";
 
-/** Impostazioni salvate; dove è rimasto il valore predefinito vale .env.local. Tutto validato. */
 export async function loadAISettings(): Promise<ServerSettings> {
   const s = { ...(await readDb()).settings };
   const env = process.env;
@@ -27,16 +21,13 @@ export async function loadAISettings(): Promise<ServerSettings> {
   return settings;
 }
 
-/** Dettaglio di un errore esterno: al client arrivano al massimo 100 caratteri. */
 async function errorDetail(res: Response): Promise<string> {
   const body = await res.text().catch(() => "");
   let detail = body;
   try {
     const j = JSON.parse(body) as { error?: { message?: string } | string };
     detail = String((typeof j.error === "string" ? j.error : j.error?.message) ?? body);
-  } catch {
-    /* risposta non JSON */
-  }
+  } catch {}
   return detail.replace(/\s+/g, " ").trim().slice(0, 100);
 }
 
@@ -44,7 +35,6 @@ async function fetchWithTimeout(url: string, init: RequestInit, ms: number): Pro
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), ms);
   try {
-    // Nessun redirect: un server locale non deve poterci rimandare verso altri indirizzi
     return await fetch(url, { ...init, signal: ctrl.signal, redirect: "error" });
   } catch (err) {
     if ((err as Error).name === "AbortError") {
@@ -55,8 +45,6 @@ async function fetchWithTimeout(url: string, init: RequestInit, ms: number): Pro
     clearTimeout(timer);
   }
 }
-
-// ---------- Provider locale (API compatibile OpenAI) ----------
 
 export async function listLocalModels(s: ServerSettings, timeoutMs = 4000): Promise<string[]> {
   const res = await fetchWithTimeout(`${s.localBaseUrl}/models`, { method: "GET" }, timeoutMs);
@@ -85,7 +73,7 @@ async function chatLocal(s: ServerSettings, messages: ChatMessage[]): Promise<st
         stream: false,
       }),
     },
-    10 * 60_000, // i modelli locali possono essere lenti
+    10 * 60_000,
   );
   if (!res.ok) {
     throw new AIError("upstream", `Server locale: HTTP ${res.status} ${await errorDetail(res)}`);
@@ -94,11 +82,8 @@ async function chatLocal(s: ServerSettings, messages: ChatMessage[]): Promise<st
     choices?: { message?: { content?: string; reasoning_content?: string } }[];
   };
   const content = data.choices?.[0]?.message?.content ?? "";
-  // Alcuni modelli "reasoning" includono il ragionamento nel contenuto: lo rimuoviamo.
   return content.replace(/<think>[\s\S]*?<\/think>/g, "").trim();
 }
-
-// ---------- Provider Anthropic (opzionale) ----------
 
 async function chatAnthropic(s: ServerSettings, messages: ChatMessage[]): Promise<string> {
   if (!s.anthropicApiKey) {

@@ -8,7 +8,6 @@ import { formatInterval, GRADE_LABEL, nextInterval, reviewCard, type Grade } fro
 import { todayStr } from "@/lib/dates";
 import type { Flashcard, Subject } from "@/lib/types";
 
-/** Un mazzo di schede: una materia o un percorso di ripasso linguaggio. */
 export type Deck = Pick<Subject, "id" | "name" | "examDate" | "flashcards">;
 import Markdown from "./Markdown";
 import { Badge, Button, Card } from "./ui";
@@ -29,16 +28,10 @@ const GRADE_STYLE: Record<Grade, string> = {
 
 const SOURCE_LABEL = { lesson: "lezione", "quiz-error": "errore d'esamino", manual: "manuale" } as const;
 
-/**
- * Sessione di ripasso: mostra il fronte, poi il retro, e chiede quanto è stato
- * facile ricordare. Le schede sbagliate ("Di nuovo") tornano in fondo alla coda
- * finché non le ricordi.
- */
 export default function FlashcardSession({ subjects, showSubject = false }: { subjects: Deck[]; showSubject?: boolean }) {
   const updateFlashcard = useStore((s) => s.updateFlashcard);
   const today = useMemo(() => todayStr(), []);
 
-  // La coda si costruisce una volta all'avvio della sessione
   const [queue, setQueue] = useState<Item[]>(() =>
     subjects
       .flatMap((s) =>
@@ -61,12 +54,10 @@ export default function FlashcardSession({ subjects, showSubject = false }: { su
     setRevealed(false);
     setQueue((q) => {
       const rest = q.slice(1);
-      // "Di nuovo": la scheda si ripresenta in questa sessione
       return g === 0 ? [...rest, { ...current, card: updated }] : rest;
     });
   }
 
-  // Tastiera: spazio = mostra, 1-4 = voto
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement)?.tagName === "INPUT" || (e.target as HTMLElement)?.tagName === "TEXTAREA") return;

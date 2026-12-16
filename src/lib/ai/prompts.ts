@@ -1,8 +1,5 @@
 import type { Block, CodingExercise, Lesson, StudyMode, Subject } from "../types";
 
-// Tutti i prompt dell'app in un unico posto. Sono scritti per funzionare
-// anche con modelli locali piccoli: istruzioni esplicite + schema JSON di esempio.
-
 export const JSON_RULES = `REGOLE DI OUTPUT (obbligatorie):
 - Rispondi SOLO con un singolo oggetto JSON valido, senza testo prima o dopo e senza blocchi \`\`\`.
 - Usa le doppie virgolette per chiavi e stringhe; nelle stringhe usa \\n per andare a capo.
@@ -26,8 +23,6 @@ export function tutorSystem(mode: StudyMode): string {
 ${MODE_STYLE[mode]}
 ${JSON_RULES}`;
 }
-
-// ---------- Lettura dei materiali slide per slide ----------
 
 export const DIGEST_SYSTEM = `Sei un tutor universitario esperto di Informatica. Leggi materiale didattico (slide, dispense,
 testi d'esame) e ne estrai i contenuti in modo fedele e compatto. Rispondi in testo semplice, in italiano.`;
@@ -54,8 +49,6 @@ ${input.hasSlides ? "Slide N: argomento — concetti, definizioni, formule, algo
 TESTO:
 ${input.text}`;
 }
-
-// ---------- Piano di studio ----------
 
 export function planPrompt(input: {
   name: string;
@@ -98,8 +91,6 @@ Schema JSON richiesto:
 }`;
 }
 
-// ---------- Lezione ----------
-
 export function lessonPrompt(subject: Subject, block: Block, lesson: Lesson, context: string): string {
   const siblings = block.lessons.map((l, i) => `${i + 1}. ${l.title}${l.id === lesson.id ? "  <-- QUESTA" : ""}`).join("\n");
   const common = `Materia: "${subject.name}" — Blocco: "${block.title}"
@@ -114,7 +105,6 @@ MATERIALI PERTINENTI (usali come fonte principale se presenti):
 ${context || "(nessuno)"}
 `;
 
-  // Solo in modalità Esame il superfluo viene separato dal programma
   const beyondRule =
     subject.mode === "exam"
       ? `Nel "markdown" metti SOLO ciò che serve per l'esame. Gli eventuali approfondimenti oltre il programma (curiosità, estensioni,
@@ -161,8 +151,6 @@ Schema JSON richiesto:
 }`;
 }
 
-// ---------- Varianti dei diagrammi ----------
-
 export function diagramVariantPrompt(
   lesson: Lesson,
   baseMermaid: string | null,
@@ -196,8 +184,6 @@ ${MERMAID_RULES}
 
 Schema JSON richiesto: { "title": "", "mermaid": "codice mermaid corretto", "caption": "" }`;
 }
-
-// ---------- Correzione del codice ----------
 
 export function numberLines(code: string): string {
   return code
@@ -240,14 +226,11 @@ Schema JSON richiesto:
 }`;
 }
 
-// ---------- Indizi a livelli ("Sono bloccato") ----------
-
 export function hintPrompt(input: {
   exercise: CodingExercise;
   code: string;
   level: 1 | 2 | 3;
   previousHints: string[];
-  /** Il tentativo precedente non rispettava le regole */
   stricter: boolean;
 }): string {
   const { exercise, level } = input;
@@ -277,10 +260,6 @@ Schema JSON richiesto:
 { "hint": "string" }`;
 }
 
-// ---------- Esamino ----------
-
-// ---------- Flashcard ----------
-
 export function flashcardsPrompt(subject: Subject, lesson: Lesson): string {
   const content = lesson.content;
   return `Crea FLASHCARD per il ripasso a intervalli della lezione "${lesson.title}" (materia "${subject.name}").
@@ -302,13 +281,10 @@ Schema JSON richiesto:
 { "cards": [ { "front": "domanda", "back": "risposta", "code": null } ] }`;
 }
 
-/** Regole comuni a esamini e simulazioni: tipo di abilità e lezione di provenienza. */
 const SKILL_RULES = `- "skill": "recall" = ricordare definizioni e proprietà; "reasoning" = ragionare ("perché…", "cosa cambia se…");
   "transfer" = applicare il concetto a un caso nuovo o a una variante con un dato modificato;
 - almeno il 40% delle domande deve essere di ragionamento ("reasoning" o "transfer"), non di pura memoria;
 - "lessonId": copia ESATTAMENTE l'id tra parentesi quadre della lezione a cui si riferisce la domanda; null se non ce n'è una precisa.`;
-
-// ---------- Simulazione d'esame ----------
 
 export function mockExamPrompt(input: {
   subject: Subject;
@@ -411,8 +387,6 @@ Schema JSON richiesto:
 { "results": [ { "id": "id della domanda", "score": 0.0, "feedback": "string" } ] }`;
 }
 
-// ---------- Ripasso linguaggi ----------
-
 export function languageSystem(language: string): string {
   return `Sei un docente universitario di programmazione e un ingegnere software senior esperto di ${language}.
 Lo studente ha GIÀ studiato ${language} ma non lo usa da un po': deve tornare a padroneggiarlo nel minor tempo possibile.
@@ -497,8 +471,6 @@ Regole:
 Schema JSON richiesto:
 { "cards": [ { "front": "domanda", "back": "risposta", "code": null } ] }`;
 }
-
-// ---------- Spiegalo tu ----------
 
 export function recallPrompt(input: { subject: Subject; lesson: Lesson; text: string; peeks: number }): string {
   const c = input.lesson.content;

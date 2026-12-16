@@ -43,7 +43,6 @@ async function getMermaid(theme: ResolvedTheme = useTheme.getState().resolved) {
   return mermaid;
 }
 
-/** Valida una sorgente Mermaid; restituisce il messaggio d'errore o null. */
 export async function validateMermaid(code: string): Promise<string | null> {
   try {
     const mermaid = await getMermaid();
@@ -75,7 +74,6 @@ export default function MermaidDiagram({ code, onError }: { code: string; onErro
           onError?.(null);
         }
       } catch (err) {
-        // mermaid può lasciare nel DOM un elemento d'errore temporaneo
         document.getElementById("d" + id)?.remove();
         document.getElementById(id)?.remove();
         const msg = ((err as Error).message ?? String(err)).split("\n").slice(0, 4).join("\n");
@@ -88,7 +86,6 @@ export default function MermaidDiagram({ code, onError }: { code: string; onErro
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code, id, theme]);
 
   if (error) {

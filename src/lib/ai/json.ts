@@ -1,6 +1,3 @@
-// Estrazione robusta di JSON dalle risposte LLM (i modelli locali spesso
-// aggiungono testo, blocchi ```json o virgole finali).
-
 function findBalanced(text: string, open: "{" | "["): string | null {
   const close = open === "{" ? "}" : "]";
   const start = text.indexOf(open);
@@ -28,12 +25,11 @@ function findBalanced(text: string, open: "{" | "["): string | null {
 
 function lenientFix(s: string): string {
   return s
-    .replace(/,\s*([}\]])/g, "$1") // virgole finali
-    .replace(/[\u201C\u201D]/g, '"') // virgolette tipografiche come delimitatori
+    .replace(/,\s*([}\]])/g, "$1")
+    .replace(/[\u201C\u201D]/g, '"')
     .replace(/\t/g, "  ");
 }
 
-/** Escapa i caratteri di controllo letterali (newline) dentro le stringhe JSON. */
 function escapeControlCharsInStrings(s: string): string {
   let out = "";
   let inString = false;
@@ -63,7 +59,6 @@ function escapeControlCharsInStrings(s: string): string {
 export function extractJson(raw: string): unknown {
   const text = raw.replace(/<think>[\s\S]*?<\/think>/g, "");
   const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  // Gli oggetti hanno la precedenza: un array annidato non deve "vincere" sull'oggetto che lo contiene.
   const candidates = [fenced?.[1], findBalanced(fenced?.[1] ?? "", "{"), findBalanced(text, "{"), text, findBalanced(text, "[")].filter(
     (c): c is string => !!c && c.trim().length > 0,
   );

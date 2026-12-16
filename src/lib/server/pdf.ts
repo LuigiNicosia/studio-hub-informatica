@@ -3,18 +3,10 @@ import { mkdir } from "fs/promises";
 import path from "path";
 import type { OcrMode } from "../types";
 
-// Estrazione del testo da PDF e immagini, slide per slide.
-// - Il testo "nativo" del PDF viene sempre letto.
-// - Le pagine con poco testo o coperte in gran parte da immagini (slide
-//   scansionate, schemi incollati come figura) vengono rese come immagine e
-//   lette con l'OCR (tesseract.js, italiano + inglese, tutto in locale).
-// - Il risultato è un testo con un'intestazione per slide: "[Slide N]" oppure
-//   "[Slide N · OCR]", così l'AI lavora davvero slide per slide.
-
 const OCR_LANGS = "ita+eng";
-const OCR_CACHE = path.join(process.cwd(), "data", ".ocr-cache"); // dati delle lingue, scaricati al primo uso
-const RENDER_SCALE = 2; // risoluzione del rendering: più alta = OCR più preciso ma più lento
-const MIN_NATIVE_CHARS = 40; // sotto questa soglia la pagina è considerata "senza testo"
+const OCR_CACHE = path.join(process.cwd(), "data", ".ocr-cache");
+const RENDER_SCALE = 2;
+const MIN_NATIVE_CHARS = 40;
 
 export interface ExtractProgress {
   page: number;
@@ -32,17 +24,14 @@ type OcrWorker = Awaited<ReturnType<(typeof import("tesseract.js"))["createWorke
 
 async function createOcrWorker(): Promise<OcrWorker> {
   const { createWorker } = await import("tesseract.js");
-  // tesseract.js non crea la cartella della cache: senza questa riga riscaricherebbe le lingue a ogni uso
   await mkdir(OCR_CACHE, { recursive: true });
   return createWorker(OCR_LANGS, 1, {
     cachePath: OCR_CACHE,
-    // tesseract stampa avvisi innocui (es. file "special-words" mancanti): li silenziamo
     logger: () => {},
     errorHandler: () => {},
   });
 }
 
-/** Pulisce il testo dell'OCR: simboli dei punti elenco, spazi, righe vuote o rumorose. */
 function cleanOcr(text: string): string {
   return text
     .split("\n")
@@ -55,7 +44,6 @@ function normalizeLine(l: string): string {
   return l.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
 }
 
-/** Unisce testo nativo e OCR: aggiunge solo le righe dell'OCR che non sono già nel testo nativo. */
 function mergeTexts(native: string, ocr: string): string {
   if (native.replace(/\s/g, "").length < MIN_NATIVE_CHARS) return ocr || native;
   const nativeNorm = normalizeLine(native);
@@ -69,7 +57,6 @@ function mergeTexts(native: string, ocr: string): string {
 function needsOcr(mode: OcrMode, textLength: number, imageCoverage: number): boolean {
   if (mode === "off") return false;
   if (mode === "always") return true;
-  // auto: pagina quasi senza testo, oppure dominata da immagini con poco testo
   return textLength < MIN_NATIVE_CHARS || (imageCoverage >= 0.35 && textLength < 400);
 }
 
@@ -98,9 +85,8 @@ export async function extractPdf(
 
   const ocrTexts = new Map<number, string>();
   if (toOcr.size) {
-    // Due worker in parallelo se le pagine da leggere sono molte
     const workerCount = toOcr.size > 4 ? 2 : 1;
-    onProgress?.({ page: 0, total: toOcr.size, ocr: true }); // avvio OCR (al primo uso scarica i dati della lingua)
+    onProgress?.({ page: 0, total: toOcr.size, ocr: true });
     const workers = await Promise.all(Array.from({ length: workerCount }, createOcrWorker));
     const queue = [...toOcr].sort((a, b) => a - b);
     let done = 0;
@@ -144,7 +130,6 @@ export async function extractPdf(
   return { text: parts.join("\n\n"), pages: total, ocrPages };
 }
 
-/** OCR di una singola immagine (foto di appunti, screenshot di slide). */
 export async function extractImage(buf: ArrayBuffer): Promise<ExtractResult> {
   const worker = await createOcrWorker();
   try {

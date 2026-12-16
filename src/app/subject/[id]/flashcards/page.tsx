@@ -48,7 +48,6 @@ export default function FlashcardsPage() {
     setNotice(null);
     try {
       const created = useAI ? await generateFlashcards(settings, subject, lesson) : clozeCardsFromLesson(lesson);
-      // niente doppioni con il fronte già presente
       const existing = new Set(cards.map((c) => c.front.trim()));
       const fresh = created.filter((c) => !existing.has(c.front.trim()));
       addFlashcards(subject.id, fresh);

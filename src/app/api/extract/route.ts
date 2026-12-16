@@ -10,23 +10,13 @@ const MAX_FILES = 20;
 const MAX_TOTAL_BYTES = 200 * 1024 * 1024;
 const MAX_CHARS_PER_FILE = 400_000;
 
-// PDF e immagini si leggono uno alla volta: l'OCR usa molta CPU e memoria.
 const heavy = new Limiter(1, 10);
-// Ogni richiesta tiene in memoria i suoi file: oltre questo numero si risponde 429.
 const MAX_REQUESTS = 3;
 let activeRequests = 0;
 
 const TEXT_EXT = /\.(md|markdown|txt|text|csv|json|c|h|cpp|py|java|js|ts|sql|rs)$/;
 const IMAGE_EXT = /\.(png|jpe?g|webp|bmp|gif|tiff?)$/;
 
-/**
- * Estrae il testo dai file caricati. La risposta è uno stream NDJSON (una riga
- * JSON per evento) così il client può mostrare l'avanzamento dell'OCR:
- *   {"type":"progress","file":"x.pdf","page":3,"total":40,"ocr":true}
- *   {"type":"file","name":"x.pdf","text":"...","pages":40,"ocrPages":[2,5]}
- *   {"type":"file","name":"y.docx","text":"","error":"formato non supportato"}
- *   {"type":"done"}
- */
 export async function POST(req: Request) {
   if (activeRequests >= MAX_REQUESTS) {
     return Response.json({ error: "Altri file sono già in lettura: riprova quando hanno finito." }, { status: 429 });
@@ -34,7 +24,6 @@ export async function POST(req: Request) {
   activeRequests++;
   try {
     const response = await extract(req, () => activeRequests--);
-    // Richiesta rifiutata prima di iniziare la lettura: il posto si libera subito
     if (!response.ok) activeRequests--;
     return response;
   } catch (err) {
@@ -43,7 +32,6 @@ export async function POST(req: Request) {
   }
 }
 
-/** `onEnd` viene chiamato una sola volta, quando lo stream di una risposta valida è finito. */
 async function extract(req: Request, onEnd: () => void): Promise<Response> {
   const form = await req.formData().catch(() => null);
   if (!form) return Response.json({ error: "Richiesta multipart non valida" }, { status: 400 });
@@ -67,11 +55,11 @@ async function extract(req: Request, onEnd: () => void): Promise<Response> {
         try {
           controller.enqueue(encoder.encode(JSON.stringify(obj) + "\n"));
         } catch {
-          cancelled = true; // connessione chiusa
+          cancelled = true;
         }
       };
       for (const file of files) {
-        if (cancelled) break; // pagina chiusa: inutile leggere i file rimasti
+        if (cancelled) break;
         try {
           if (file.size > MAX_FILE_BYTES) throw new Error("file troppo grande (max 50 MB)");
           const lower = file.name.toLowerCase();

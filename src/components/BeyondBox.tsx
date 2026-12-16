@@ -3,7 +3,6 @@
 import { ChevronRight, Telescope } from "lucide-react";
 import Markdown from "./Markdown";
 
-/** "Oltre il programma": approfondimenti facoltativi, chiusi finché non li apri. */
 export default function BeyondBox({ markdown }: { markdown?: string }) {
   if (!markdown?.trim()) return null;
   return (

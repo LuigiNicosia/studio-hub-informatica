@@ -1,9 +1,5 @@
 import type { Material } from "./types";
 
-// Recupero "leggero" dei passaggi più rilevanti dei materiali caricati,
-// senza embeddings: chunking + punteggio per sovrapposizione di parole chiave
-// (con un bonus per testi d'esame e programma del corso).
-
 const STOPWORDS = new Set(
   (
     "il lo la i gli le un uno una di a da in con su per tra fra e ed o od ma se che chi cui non più " +
@@ -30,7 +26,6 @@ interface Chunk {
 
 const SLIDE_MARKER = /(?=^\[Slide \d+[^\]\n]*\]$)/m;
 
-/** Divide il testo in slide usando le intestazioni "[Slide N]" (se presenti). */
 export function splitSlides(text: string): string[] {
   if (!/^\[Slide \d+/m.test(text)) return [];
   return text
@@ -40,8 +35,6 @@ export function splitSlides(text: string): string[] {
 }
 
 function chunkText(text: string, size = 1400, overlap = 200): string[] {
-  // Materiali a slide: si raggruppano slide consecutive senza mai spezzarne una,
-  // così ogni pezzo passato all'AI contiene slide intere con il loro numero.
   const slides = splitSlides(text);
   if (slides.length) {
     const out: string[] = [];
@@ -82,10 +75,6 @@ const KIND_BONUS: Record<Material["kind"], number> = {
   material: 1,
 };
 
-/**
- * Restituisce un estratto dei materiali pertinenti alla query, entro maxChars.
- * Se la query è vuota restituisce un campione bilanciato di tutti i materiali.
- */
 export function selectRelevantContext(
   materials: Material[],
   query: string,
@@ -120,7 +109,6 @@ export function selectRelevantContext(
     .join("\n\n");
 }
 
-/** Similarità grezza (0..1) tra risposta e riferimento: usata come fallback offline. */
 export function keywordSimilarity(answer: string, reference: string): number {
   const ref = new Set(tokenize(reference));
   if (ref.size === 0) return 0;

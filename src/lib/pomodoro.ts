@@ -4,14 +4,6 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { Lesson } from "./types";
 
-// Timer di studio. Due modalità:
-// - "pomodoro" (lezioni teoriche): blocchi di lavoro a durata fissa e pause fisse,
-//   con una pausa lunga ogni N pomodori;
-// - "flow" (lezioni pratiche): cronometro del tempo di concentrazione; a fine
-//   lezione la pausa è calcolata in base a quanto e come hai lavorato.
-// Lo stato è salvato nel browser (localStorage): ricaricare la pagina non
-// azzera il timer e non permette di "scappare" da una pausa in corso.
-
 export type TimerMode = "pomodoro" | "flow";
 export type TimerPhase = "idle" | "work" | "break";
 
@@ -24,30 +16,22 @@ export interface TimerContext {
 interface TimerState extends TimerContext {
   mode: TimerMode | null;
   phase: TimerPhase;
-  /** Inizio della fase di lavoro (ms epoch) */
   startedAt: number | null;
-  /** Se in pausa manuale: istante della pausa */
   pausedAt: number | null;
-  /** Totale ms di pausa manuale nella fase di lavoro corrente */
   pausedTotal: number;
-  /** Durata del blocco pomodoro (ms) */
   workMs: number;
   breakEndsAt: number | null;
   breakMinutes: number;
   breakKind: "short" | "long" | "practical" | null;
   breakReasons: string[];
-  /** Pomodori completati nel ciclo (per la pausa lunga) */
   cycles: number;
-  /** Giorno (YYYY-MM-DD) a cui si riferisce focusToday */
   focusDay: string;
-  /** Minuti di concentrazione accumulati oggi (tutte le materie) */
   focusToday: number;
 
   startPomodoro: (ctx: TimerContext, workMin: number) => void;
   startFlow: (ctx: TimerContext) => void;
   pauseWork: () => void;
   resumeWork: () => void;
-  /** Termina la fase di lavoro e restituisce i minuti lavorati */
   finishWork: () => number;
   startBreak: (minutes: number, kind: "short" | "long" | "practical", reasons: string[]) => void;
   endBreak: () => void;
@@ -130,23 +114,13 @@ export const useTimer = create<TimerState>()(
   ),
 );
 
-// ---------- Pausa "su misura" dopo una lezione pratica ----------
-
 export interface PracticalBreakInput {
   focusMin: number;
   lesson?: Lesson;
-  /** Minuti di concentrazione già fatti oggi prima di questa sessione */
   focusTodayBefore: number;
-  /** Sessione di esercizi: quanti sbagliati sul totale */
   drills?: { wrong: number; total: number };
 }
 
-/**
- * Durata della pausa dopo una lezione pratica. Parte dal metodo Flowtime
- * (circa 1 minuto di pausa ogni 5 di lavoro concentrato) e la corregge in base
- * alla fatica: lezioni ad alta priorità, molti tentativi di correzione o codice
- * con errori gravi, e il carico già accumulato nella giornata.
- */
 export function practicalBreak({ focusMin, lesson, focusTodayBefore, drills }: PracticalBreakInput): { minutes: number; reasons: string[] } {
   const reasons: string[] = [];
   const base = Math.round(focusMin / 5);
@@ -188,8 +162,6 @@ export function practicalBreak({ focusMin, lesson, focusTodayBefore, drills }: P
   return { minutes, reasons };
 }
 
-// ---------- Avviso sonoro ----------
-
 export function playChime() {
   try {
     const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
@@ -208,9 +180,7 @@ export function playChime() {
       osc.stop(t + 0.55);
     });
     setTimeout(() => void ctx.close(), 1500);
-  } catch {
-    /* audio non disponibile */
-  }
+  } catch {}
 }
 
 export function notify(title: string, body: string) {

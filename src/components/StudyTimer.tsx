@@ -46,7 +46,6 @@ export default function StudyTimer() {
   const [minimized, setMinimized] = useState(false);
   const handled = useRef<string | null>(null);
 
-  // Lezione aperta nella pagina corrente
   const current = useMemo(() => {
     const m = pathname.match(/^\/subject\/([^/]+)\/lesson\/([^/]+)/);
     return m ? findLesson(subjects, m[2]) : null;
@@ -78,7 +77,6 @@ export default function StudyTimer() {
     [prefs.sound],
   );
 
-  /** Fine di una sessione pratica: pausa calcolata su misura. */
   const endFlowWithBreak = useCallback(
     (lesson?: Lesson) => {
       const s = useTimer.getState();
@@ -92,19 +90,16 @@ export default function StudyTimer() {
     [alert, logMinutes],
   );
 
-  // Lezione pratica aperta: il cronometro parte da solo
   useEffect(() => {
     if (!current || current.lesson.kind !== "coding" || current.lesson.status === "done" || !current.lesson.content) return;
     const s = useTimer.getState();
     if (s.phase === "idle") {
       s.startFlow({ subjectId: current.subject.id, lessonId: current.lesson.id, lessonTitle: current.lesson.title });
     } else if (s.phase === "work" && s.mode === "flow" && s.lessonId !== current.lesson.id) {
-      // passi a un'altra esercitazione senza fermarti: la sessione continua su quella nuova
       useTimer.setState({ subjectId: current.subject.id, lessonId: current.lesson.id, lessonTitle: current.lesson.title });
     }
   }, [current]);
 
-  // Lezione pratica completata → pausa obbligatoria
   useEffect(() => {
     if (timer.mode !== "flow" || timer.phase !== "work" || !timer.lessonId) return;
     const found = findLesson(subjects, timer.lessonId);
@@ -115,7 +110,6 @@ export default function StudyTimer() {
     }
   }, [subjects, timer.mode, timer.phase, timer.lessonId, timer.startedAt, endFlowWithBreak]);
 
-  // Pomodoro terminato → pausa (lunga ogni N pomodori)
   useEffect(() => {
     if (timer.mode !== "pomodoro" || timer.phase !== "work" || timer.pausedAt) return;
     if (elapsedWorkMs(timer, now) < timer.workMs) return;
@@ -132,7 +126,6 @@ export default function StudyTimer() {
     alert("Pomodoro completato!", `Pausa di ${breakMin} minuti.`);
   }, [now, timer, prefs, logMinutes, alert]);
 
-  // Fine della pausa: avviso una volta sola
   const breakOver = timer.phase === "break" && !!timer.breakEndsAt && now >= timer.breakEndsAt;
   const breakAlerted = useRef<number | null>(null);
   useEffect(() => {
@@ -142,7 +135,6 @@ export default function StudyTimer() {
     }
   }, [breakOver, timer.breakEndsAt, alert]);
 
-  // Titolo della scheda con il tempo
   useEffect(() => {
     const base = "Studio Hub · Informatica";
     if (timer.phase === "work") {
@@ -153,7 +145,6 @@ export default function StudyTimer() {
     } else document.title = base;
   }, [now, timer, breakOver]);
 
-  // Durante la pausa la tastiera non raggiunge l'app (niente codice "di nascosto")
   useEffect(() => {
     if (timer.phase !== "break" || breakOver) return;
     const block = (e: KeyboardEvent) => {
@@ -194,7 +185,6 @@ export default function StudyTimer() {
     s.endBreak();
   }
 
-  // ---------- Overlay della pausa ----------
   if (timer.phase === "break") {
     const remaining = (timer.breakEndsAt ?? now) - now;
     const total = timer.breakMinutes * 60_000;
@@ -257,7 +247,6 @@ export default function StudyTimer() {
     );
   }
 
-  // ---------- Riquadro flottante ----------
   const isTheoryLesson = current?.lesson.kind === "theory";
   if (timer.phase === "idle") {
     if (minimized) return null;

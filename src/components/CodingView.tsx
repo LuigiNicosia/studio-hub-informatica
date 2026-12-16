@@ -80,7 +80,6 @@ export default function CodingView({ subject, block, lesson }: { subject: Subjec
     });
   }, []);
 
-  // Salvataggio del codice nello store con debounce
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const persistCode = useCallback(
     (nextCode: string, nextLang: string) => {
@@ -139,7 +138,6 @@ export default function CodingView({ subject, block, lesson }: { subject: Subjec
     [code, language, settings, subject.id, subject.mode, lesson, updateLesson, setLessonStatus],
   );
 
-  // "Sono bloccato": chiede il livello di aiuto successivo (1 → 2 → 3)
   async function askHint() {
     if (!exercise || hints.length >= 3) return;
     setBusy("hint");
@@ -157,7 +155,6 @@ export default function CodingView({ subject, block, lesson }: { subject: Subjec
     }
   }
 
-  // Scorciatoie: Ctrl+Invio = correggi, Ctrl+B = mostra/nascondi lezione
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && aiOnline && !busy) {
@@ -180,7 +177,6 @@ export default function CodingView({ subject, block, lesson }: { subject: Subjec
 
   return (
     <div ref={split.containerRef} className="flex min-h-0 flex-1">
-      {/* ---------- Colonna sinistra: lezione / consegna ---------- */}
       {collapsed ? (
         <button
           onClick={toggleCollapsed}
@@ -233,7 +229,6 @@ export default function CodingView({ subject, block, lesson }: { subject: Subjec
 
       {!collapsed && <SplitHandle split={split} leftLabel="lezione" rightLabel="editor" onCollapseLeft={toggleCollapsed} allowCollapseRight={false} />}
 
-      {/* ---------- Colonna destra: mini-IDE ---------- */}
       <section className="flex min-w-0 flex-1 flex-col">
         <div className="flex flex-wrap items-center gap-2 border-b border-zinc-800 px-3 py-2">
           {collapsed && (
@@ -308,7 +303,6 @@ export default function CodingView({ subject, block, lesson }: { subject: Subjec
           />
         </div>
 
-        {/* ---------- Pannello correzione ---------- */}
         <div className="max-h-[42%] shrink-0 overflow-y-auto border-t border-zinc-800 bg-zinc-950 p-4">
           {!aiOnline && <OfflineNotice action="la correzione del codice" />}
           {error && <ErrorBox>{error}</ErrorBox>}

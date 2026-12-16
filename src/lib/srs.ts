@@ -3,16 +3,11 @@ import { tokenize } from "./retrieval";
 import type { Confidence, Flashcard, Lesson, QuizQuestion, Subject } from "./types";
 import { nowIso, uid } from "./utils";
 
-// Ripasso a intervalli con una variante dell'algoritmo SM-2 (quello di Anki/SuperMemo).
-// Ogni risposta sposta la scadenza della scheda: più la ricordi facilmente,
-// più a lungo aspetterai prima di rivederla.
-
-export type Grade = 0 | 1 | 2 | 3; // 0 = di nuovo, 1 = difficile, 2 = bene, 3 = facile
+export type Grade = 0 | 1 | 2 | 3;
 
 export const GRADE_LABEL: Record<Grade, string> = { 0: "Di nuovo", 1: "Difficile", 2: "Bene", 3: "Facile" };
 
 const MIN_EASE = 1.3;
-/** Errori commessi da "sicuro": la scheda parte più difficile e torna più spesso. */
 const OVERCONFIDENT_EASE = 2.0;
 
 export function newCard(
@@ -22,7 +17,6 @@ export function newCard(
   return { id: uid("fc"), createdAt: nowIso(), ease: 2.5, interval: 0, reps: 0, lapses: 0, due: today, ...data };
 }
 
-/** Nuovo intervallo (giorni) per un voto, senza modificare la scheda. */
 export function nextInterval(card: Flashcard, grade: Grade): number {
   if (grade === 0) return 1;
   if (card.reps === 0) return grade === 3 ? 3 : 1;
@@ -33,10 +27,6 @@ export function nextInterval(card: Flashcard, grade: Grade): number {
   return Math.max(base + 2, Math.round(base * card.ease * 1.3));
 }
 
-/**
- * Applica un voto. Se c'è una data d'esame, la scheda viene comunque
- * riproposta prima dell'esame (al più tardi il giorno precedente).
- */
 export function reviewCard(card: Flashcard, grade: Grade, opts: { today?: string; examDate?: string } = {}): Flashcard {
   const today = opts.today ?? todayStr();
   let interval = nextInterval(card, grade);
@@ -67,9 +57,6 @@ export function formatInterval(days: number): string {
   return months === 1 ? "1 mese" : `${months} mesi`;
 }
 
-// ---------- Generazione senza AI ----------
-
-/** Schede dalle risposte sbagliate di un esamino o di una simulazione. */
 export function cardsFromErrors(
   subject: Subject,
   questions: QuizQuestion[],
@@ -101,15 +88,10 @@ export function cardsFromErrors(
   return cards;
 }
 
-/**
- * Schede "a completamento" dai punti chiave di una lezione (funziona offline):
- * la parola più significativa di ogni punto viene nascosta.
- */
 export function clozeCardsFromLesson(lesson: Lesson): Flashcard[] {
   const points = lesson.content?.keyPoints ?? [];
   const cards: Flashcard[] = [];
   for (const point of points) {
-    // parole "vere" del testo originale (accenti compresi), escluse le parole vuote
     const words = (point.match(/[\p{L}\p{N}_]{5,}/gu) ?? []).filter((w) => tokenize(w).length > 0);
     if (!words.length) continue;
     const target = [...words].sort((a, b) => b.length - a.length)[0];

@@ -1,7 +1,6 @@
 import { coreLessons, isExtra, isOptionalBlock } from "./scope";
 import type { Block, StudyMode, Subject } from "./types";
 
-/** Un esamino superato "vale" come QUIZ_WEIGHT lezioni nel calcolo dell'avanzamento. */
 export const QUIZ_WEIGHT = 2;
 
 export interface BlockProgress {
@@ -10,7 +9,6 @@ export interface BlockProgress {
   quizPassed: boolean;
   bestScore: number | null;
   percent: number;
-  /** Blocco di soli approfondimenti: non conta nell'avanzamento della materia */
   optional: boolean;
 }
 
@@ -22,7 +20,6 @@ export interface SubjectProgress {
   percent: number;
 }
 
-/** In modalità Esame contano solo le lezioni del programma; un blocco di soli extra si misura per conto suo. */
 export function blockProgress(block: Block, mode: StudyMode): BlockProgress {
   const optional = isOptionalBlock(mode, block);
   const lessons = optional ? block.lessons : coreLessons(mode, block);
@@ -68,7 +65,6 @@ export function subjectProgress(subject: Subject): SubjectProgress {
   };
 }
 
-/** Prima lezione non completata (in ordine), utile per "Riprendi da qui". */
 export function nextLesson(subject: Subject) {
   for (const b of subject.blocks) {
     for (const l of b.lessons) {

@@ -1,6 +1,3 @@
-// Date "di calendario" in formato YYYY-MM-DD, sempre nel fuso orario locale
-// (toISOString userebbe UTC e sposterebbe il giorno vicino alla mezzanotte).
-
 export function toDateStr(d: Date): string {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, "0");
@@ -23,7 +20,6 @@ export function addDays(s: string, n: number): string {
   return toDateStr(d);
 }
 
-/** Giorni da a → b (b - a). */
 export function diffDays(a: string, b: string): number {
   return Math.round((parseDateStr(b).getTime() - parseDateStr(a).getTime()) / 86_400_000);
 }

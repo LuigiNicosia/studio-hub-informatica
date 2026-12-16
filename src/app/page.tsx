@@ -33,7 +33,6 @@ export default function DashboardPage() {
     .sort((x, y) => y.a.date.localeCompare(x.a.date));
   const avgScore = attempts.length ? Math.round(attempts.reduce((sum, x) => sum + x.a.score, 0) / attempts.length) : null;
 
-  // Blocchi più deboli: miglior punteggio sotto soglia
   const weak = subjects
     .flatMap((s) =>
       s.blocks

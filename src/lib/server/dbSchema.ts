@@ -1,9 +1,5 @@
 import { z } from "zod";
 
-// Controllo della struttura di ciò che arriva a /api/db. Si verificano i campi su
-// cui l'app fa affidamento; quelli in più passano (i campi nuovi sono facoltativi),
-// e si salva sempre l'oggetto originale, quindi nessun dato viene perso.
-
 export const MAX_DB_BYTES = 50 * 1024 * 1024;
 
 const id = z.string().min(1).max(200);
@@ -88,7 +84,6 @@ const database = z.looseObject({
   languages: z.array(language).max(200).optional(),
 });
 
-/** Messaggio d'errore leggibile, oppure null se la struttura è valida. */
 export function databaseError(value: unknown): string | null {
   const r = database.safeParse(value);
   if (r.success) return null;

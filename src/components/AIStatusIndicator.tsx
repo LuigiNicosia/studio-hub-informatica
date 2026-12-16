@@ -5,7 +5,6 @@ import clsx from "clsx";
 import { RefreshCw, WifiOff } from "lucide-react";
 import { useStore } from "@/lib/store";
 
-/** Indicatore compatto per la sidebar. */
 export default function AIStatusIndicator() {
   const ai = useStore((s) => s.ai);
   const refresh = useStore((s) => s.refreshAIStatus);
@@ -34,7 +33,6 @@ export default function AIStatusIndicator() {
   );
 }
 
-/** Avviso esteso da mostrare nelle viste che richiedono l'AI. */
 export function OfflineNotice({ action }: { action: string }) {
   const ai = useStore((s) => s.ai);
   if (ai.online || !ai.checked) return null;

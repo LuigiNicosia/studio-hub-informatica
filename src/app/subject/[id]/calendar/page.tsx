@@ -50,7 +50,6 @@ export default function CalendarPage() {
             min={today}
             value={subject.examDate ?? ""}
             onChange={(e) =>
-              // cambiando data si ricalcola anche il piano di oggi
               updateSubject(subject.id, (s) => ({ ...s, examDate: e.target.value || undefined, dayPlan: undefined, globalDayPlan: undefined }))
             }
             className="block rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm outline-none focus:border-indigo-500"

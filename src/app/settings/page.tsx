@@ -45,7 +45,6 @@ export default function SettingsPage() {
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const [warnings, setWarnings] = useState<string[]>([]);
-  /** Nuova API key in corso di scrittura: quella salvata non arriva mai al browser */
   const [newKey, setNewKey] = useState("");
   const importRef = useRef<HTMLInputElement>(null);
 
@@ -56,7 +55,6 @@ export default function SettingsPage() {
     setSaved(false);
   };
 
-  /** Salva sul server, che può correggere i valori non ammessi: gli avvisi vengono mostrati. */
   async function persistForm(apiKey: string | null | undefined = newKey.trim() || undefined) {
     const r = await saveSettings(form, apiKey);
     setForm(r.settings);
@@ -65,7 +63,6 @@ export default function SettingsPage() {
     setSaved(true);
   }
 
-  // Il server usa solo le impostazioni salvate, quindi la prova le salva prima
   async function runTest() {
     setTesting(true);
     setError(null);

@@ -46,7 +46,6 @@ const MANUAL_EXAMPLE = `# Fondamenti
 - [high] Argomento importante per l'esame
 - [code][high] Esercitazione d'esame`;
 
-/** Parser del piano manuale: "# Blocco", "- Lezione", tag opzionali [code] [high] [low]. */
 function parseManualPlan(text: string): DraftBlock[] {
   const blocks: DraftBlock[] = [];
   for (const raw of text.split("\n")) {
@@ -157,7 +156,6 @@ export default function NewSubjectPage() {
         { name, description, mode, examDate: examDate || undefined, materials },
         setGenStatus,
       );
-      // Le sintesi slide per slide restano sul materiale: rigenerare il piano non le ricalcola
       if (Object.keys(digests).length) {
         setMaterials((list) => list.map((m) => (digests[m.id] ? { ...m, digest: digests[m.id] } : m)));
       }
@@ -205,7 +203,6 @@ export default function NewSubjectPage() {
         title: b.title,
         description: b.description,
         attempts: [],
-        // core/extra ha senso solo in modalità Esame
         lessons: b.lessons.map(({ scope, ...l }) => ({ ...l, status: "todo" as const, ...(mode === "exam" && scope ? { scope } : {}) })),
       })),
     };
@@ -220,7 +217,6 @@ export default function NewSubjectPage() {
     <div className="mx-auto max-w-4xl space-y-6 p-8">
       <h1 className="text-2xl font-semibold">Nuova materia</h1>
 
-      {/* ---------- Dati base ---------- */}
       <Card className="space-y-4">
         <div className="grid gap-4 md:grid-cols-2">
           <label className="space-y-1 text-sm">
@@ -269,7 +265,6 @@ export default function NewSubjectPage() {
         </div>
       </Card>
 
-      {/* ---------- Materiali ---------- */}
       <Card className="space-y-4">
         <div>
           <h2 className="font-semibold">Materiali (opzionali)</h2>
@@ -371,7 +366,6 @@ export default function NewSubjectPage() {
         </div>
       </Card>
 
-      {/* ---------- Generazione piano ---------- */}
       <Card className="space-y-4">
         <h2 className="font-semibold">Piano di studio</h2>
         <OfflineNotice action="la generazione automatica del piano" />

@@ -4,11 +4,6 @@ import { useLinkStatus } from "next/link";
 import { Loader2 } from "lucide-react";
 import clsx from "clsx";
 
-/**
- * Da mettere dentro un <Link>: mostra una rotellina mentre la navigazione è in corso,
- * così un clic "lento" si vede subito e non viene ripetuto.
- * Ha sempre la stessa dimensione (cambia solo l'opacità) per non spostare il layout.
- */
 export default function LinkPending({ className }: { className?: string }) {
   const { pending } = useLinkStatus();
   return (

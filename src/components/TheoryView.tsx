@@ -8,7 +8,6 @@ import DiagramPanel from "./DiagramPanel";
 import Markdown from "./Markdown";
 import { CollapsedStrip, SplitHandle, leftPaneStyle, useMediaQuery, useSplit } from "./Split";
 
-/** Lezione teorica: spiegazione a sinistra, illustrazioni a destra, con divisore ridimensionabile. */
 export default function TheoryView({ subject, lesson }: { subject: Subject; lesson: Lesson }) {
   const content = lesson.content!;
   const wide = useMediaQuery("(min-width: 1280px)");
@@ -55,7 +54,6 @@ export default function TheoryView({ subject, lesson }: { subject: Subject; less
     </>
   );
 
-  // Schermo stretto: testo sopra, illustrazioni sotto.
   if (!wide) {
     return (
       <div className="min-h-0 flex-1 overflow-y-auto">

@@ -64,7 +64,6 @@ class IssueCommentWidget extends WidgetType {
   }
 }
 
-/** Estensione che evidenzia le righe coinvolte da ogni problema e aggiunge un commento inline. */
 function issuesExtension(issues: CodeIssue[], active: number | null, onClick: (i: number) => void): Extension {
   const build = (view: EditorView): DecorationSet => {
     const doc = view.state.doc;
