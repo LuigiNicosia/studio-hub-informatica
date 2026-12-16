@@ -1,3 +1,4 @@
+import { addDays, todayStr } from "./dates";
 import type { Subject } from "./types";
 
 // Contenuti precaricati: permettono di usare l'app (lezioni, diagrammi, mini-IDE,
@@ -12,6 +13,8 @@ export function seedSubjects(): Subject[] {
       name: "Algoritmi e Strutture Dati (demo)",
       description: "Materia dimostrativa in modalità Esame: complessità, ricerca, strutture dati di base.",
       mode: "exam",
+      // date relative a oggi: il calendario e il piano unico si provano subito
+      examDate: addDays(todayStr(), 7),
       materials: [],
       createdAt: T,
       analysis: {
@@ -442,6 +445,7 @@ print(s.pop(), s.pop())`,
       name: "Reti: TCP/IP (demo)",
       description: "Materia dimostrativa in modalità Conoscenza: dal modello a livelli al livello di trasporto.",
       mode: "knowledge",
+      examDate: addDays(todayStr(), 14),
       materials: [],
       createdAt: T,
       analysis: {

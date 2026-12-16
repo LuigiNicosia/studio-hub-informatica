@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import clsx from "clsx";
-import { AlertTriangle, BookOpen, CalendarDays, CheckCircle2, Coffee, GraduationCap, Layers, Repeat, Trophy } from "lucide-react";
+import { AlertTriangle, BookOpen, CalendarDays, CalendarRange, CheckCircle2, Coffee, GraduationCap, Layers, Repeat, Trophy } from "lucide-react";
 import { findSubject, useStore } from "@/lib/store";
-import { buildSchedule, isTaskDone } from "@/lib/schedule";
+import { buildSchedule, isTaskDone, subjectsWithExam } from "@/lib/schedule";
 import { formatDay, todayStr, WEEKDAY_NAMES } from "@/lib/dates";
 import type { PlanTaskKind } from "@/lib/types";
 import TodayPlan from "@/components/TodayPlan";
@@ -22,6 +22,7 @@ const ICON: Record<PlanTaskKind, typeof BookOpen> = {
 export default function CalendarPage() {
   const { id } = useParams<{ id: string }>();
   const subject = useStore((s) => findSubject(s.subjects, id));
+  const subjects = useStore((s) => s.subjects);
   const prefs = useStore((s) => s.prefs);
   const updateSubject = useStore((s) => s.updateSubject);
 
@@ -50,7 +51,7 @@ export default function CalendarPage() {
             value={subject.examDate ?? ""}
             onChange={(e) =>
               // cambiando data si ricalcola anche il piano di oggi
-              updateSubject(subject.id, (s) => ({ ...s, examDate: e.target.value || undefined, dayPlan: undefined }))
+              updateSubject(subject.id, (s) => ({ ...s, examDate: e.target.value || undefined, dayPlan: undefined, globalDayPlan: undefined }))
             }
             className="block rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm outline-none focus:border-indigo-500"
           />
@@ -63,6 +64,19 @@ export default function CalendarPage() {
           </Link>
         </p>
       </Card>
+
+      {subjectsWithExam(subjects, today).length > 1 && (
+        <div className="flex items-start gap-3 rounded-lg bg-indigo-950/40 px-4 py-3 text-sm text-indigo-200">
+          <CalendarRange className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>
+            Hai più esami in programma e questo calendario considera solo {subject.name}. Per dividere il tempo tra tutte le materie usa il{" "}
+            <Link href="/plan" className="font-medium underline">
+              piano unico
+            </Link>
+            .
+          </span>
+        </div>
+      )}
 
       {schedule.status !== "no-date" && (
         <div

@@ -7,6 +7,7 @@ import clsx from "clsx";
 import {
   BookOpen,
   CalendarDays,
+  CalendarRange,
   ChevronDown,
   ChevronRight,
   CheckCircle2,
@@ -103,6 +104,7 @@ export default function Sidebar() {
         <nav className="mt-3 flex flex-col items-center gap-1">
           {[
             { href: "/", Icon: LayoutDashboard, label: "Dashboard avanzamento", active: pathname === "/" },
+            { href: "/plan", Icon: CalendarRange, label: "Piano unico", active: pathname === "/plan" },
             { href: "/new", Icon: Plus, label: "Nuova materia", active: pathname === "/new" },
             { href: "/review", Icon: Layers, label: "Ripasso di oggi", active: pathname === "/review" },
             { href: "/languages", Icon: Zap, label: "Ripasso linguaggi", active: pathname.startsWith("/languages") },
@@ -174,6 +176,10 @@ export default function Sidebar() {
       <nav className="space-y-1 px-3">
         <Link href="/" className={navItem("/", pathname === "/")}>
           <LayoutDashboard className="h-4 w-4" /> <span className="flex-1">Dashboard avanzamento</span>
+          <LinkPending />
+        </Link>
+        <Link href="/plan" className={navItem("/plan", pathname === "/plan")}>
+          <CalendarRange className="h-4 w-4" /> <span className="flex-1">Piano unico</span>
           <LinkPending />
         </Link>
         <Link href="/new" className={navItem("/new", pathname === "/new")}>

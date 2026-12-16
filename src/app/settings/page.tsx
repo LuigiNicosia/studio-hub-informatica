@@ -34,6 +34,7 @@ export default function SettingsPage() {
   const prefs = useStore((s) => s.prefs);
   const languages = useStore((s) => s.languages);
   const updatePrefs = useStore((s) => s.updatePrefs);
+  const [dailyLimit, setDailyLimit] = useState(() => (prefs.maxDailyMinutes ? String(prefs.maxDailyMinutes) : ""));
 
   const [form, setForm] = useState<AISettings>(settings);
   const [test, setTest] = useState<AIStatusState | null>(null);
@@ -338,6 +339,25 @@ export default function SettingsPage() {
             Permetti di saltare le pause <span className="text-xs text-zinc-500">(sconsigliato)</span>
           </label>
         </div>
+        <label className="block max-w-sm space-y-1 text-sm">
+          <span className="text-zinc-400">Limite di studio al giorno nel piano unico (minuti)</span>
+          <input
+            type="number"
+            min={30}
+            max={900}
+            step={15}
+            className={input}
+            placeholder="Nessun limite"
+            value={dailyLimit}
+            onChange={(e) => {
+              setDailyLimit(e.target.value);
+              const v = Number(e.target.value);
+              if (!e.target.value) updatePrefs({ maxDailyMinutes: undefined });
+              else if (Number.isFinite(v) && v >= 30 && v <= 900) updatePrefs({ maxDailyMinutes: v });
+            }}
+          />
+          <span className="block text-xs text-zinc-500">Vuoto = nessun limite. Una lezione media vale circa 45 minuti.</span>
+        </label>
         <div className="space-y-2 text-sm">
           <span className="text-zinc-400">Giorni di riposo nel calendario verso l&apos;esame</span>
           <div className="flex flex-wrap gap-2">

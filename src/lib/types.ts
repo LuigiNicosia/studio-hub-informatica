@@ -219,6 +219,8 @@ export interface Subject {
   mockExams?: MockExam[];
   /** Piano del giorno, fissato al primo accesso della giornata */
   dayPlan?: DayPlan;
+  /** Task di questa materia nel piano unico di oggi (pagina "Piano unico") */
+  globalDayPlan?: DayPlan;
   /** Minuti di studio concentrato per giorno (YYYY-MM-DD) */
   studyMinutes?: Record<string, number>;
 }
@@ -301,6 +303,8 @@ export interface StudyPrefs {
   allowSkipBreak: boolean;
   /** Giorni della settimana senza studio nel calendario (0 = domenica) */
   restWeekdays: number[];
+  /** Limite di studio al giorno nel piano unico; assente = nessun limite */
+  maxDailyMinutes?: number;
   /** Avviso sonoro a fine fase */
   sound: boolean;
 }

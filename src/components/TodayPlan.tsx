@@ -5,7 +5,7 @@ import { useEffect } from "react";
 import clsx from "clsx";
 import { BookOpen, CalendarClock, CheckCircle2, Circle, GraduationCap, Layers, Repeat, Trophy } from "lucide-react";
 import { useStore } from "@/lib/store";
-import { isTaskDone, todayTasks, type PlanTask } from "@/lib/schedule";
+import { isTaskDone, taskMark, todayTasks, type PlanTask } from "@/lib/schedule";
 import { diffDays, todayStr } from "@/lib/dates";
 import { dueCards } from "@/lib/srs";
 import type { PlanTaskKind, Subject } from "@/lib/types";
@@ -80,7 +80,7 @@ export default function TodayPlan({ subject, compact = false }: { subject: Subje
                     isDone && "opacity-60",
                   )}
                 >
-                  {isDone ? <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" /> : <Circle className="h-4 w-4 shrink-0 text-zinc-600" />}
+                  {isDone ? <CheckCircle2 className={clsx("h-4 w-4 shrink-0", taskMark(subject, t.id, today) === "passed" ? "text-sky-400" : "text-emerald-400")} /> : <Circle className="h-4 w-4 shrink-0 text-zinc-600" />}
                   <Icon className="h-4 w-4 shrink-0 text-zinc-500" />
                   <span className={clsx("min-w-0 flex-1", isDone && "line-through")}>
                     {label(t)}
