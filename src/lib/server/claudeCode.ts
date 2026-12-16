@@ -1,11 +1,12 @@
 import "server-only";
-import { spawn } from "child_process";
+import { spawn, type ChildProcessWithoutNullStreams } from "child_process";
 import { promises as fs } from "fs";
 import os from "os";
 import path from "path";
 import { randomUUID } from "crypto";
-import type { AISettings } from "../types";
+import type { ServerSettings } from "../types";
 import { AIError, type ChatMessage } from "./errors";
+import { isClaudeExecutable, isLocalAbsolute } from "./settingsRules";
 
 // Provider "Claude (abbonamento)": invece di chiamare l'API, esegue la CLI di
 // Claude Code in modalità non interattiva (`claude -p`). La CLI usa il login
@@ -30,21 +31,78 @@ interface RunResult {
   code: number | null;
 }
 
-function runOnce(command: string, args: string[], stdin: string | null, timeoutMs: number, useShell: boolean): Promise<RunResult> {
+const IS_WINDOWS = process.platform === "win32";
+
+/** Programma di sistema, con percorso completo: non dipende dal PATH né dalla cartella corrente. */
+function system32(name: string): string {
+  return path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", name);
+}
+
+/**
+ * Trova l'eseguibile della CLI. "claude" viene cercato nel PATH: su Windows prima
+ * claude.exe (installer nativo), poi claude.cmd (npm). Si guardano solo cartelle
+ * assolute, mai quella corrente.
+ */
+function resolveExecutable(configured: string): string | null {
+  if (configured !== "claude") {
+    if (!isClaudeExecutable(configured)) return null;
+    // npm installa anche uno script "claude" senza estensione, che Windows non sa avviare
+    if (IS_WINDOWS && !path.extname(configured)) {
+      return [".exe", ".cmd"].map((ext) => configured + ext).find(isClaudeExecutable) ?? null;
+    }
+    return configured;
+  }
+  const dirs = (process.env.PATH ?? "")
+    .split(path.delimiter)
+    .map((d) => d.trim().replace(/^"(.*)"$/, "$1"))
+    .filter(isLocalAbsolute);
+  for (const name of IS_WINDOWS ? ["claude.exe", "claude.cmd"] : ["claude"]) {
+    const found = dirs.map((d) => path.join(/*turbopackIgnore: true*/ d, name)).find(isClaudeExecutable);
+    if (found) return found;
+  }
+  return null;
+}
+
+/** Argomento tra virgolette per cmd.exe: lì dentro restano speciali solo questi caratteri, che rifiutiamo. */
+function quoteForCmd(arg: string): string {
+  if (/["%\r\n\0]/.test(arg)) throw new AIError("config", "Argomento non ammesso per Claude Code.");
+  return `"${arg}"`;
+}
+
+/**
+ * Avvia la CLI senza shell. Solo gli shim .cmd hanno bisogno di cmd.exe: riceve il
+ * percorso già validato e argomenti scelti da noi (il testo libero passa da stdin).
+ */
+function spawnClaude(file: string, args: string[]): ChildProcessWithoutNullStreams {
+  const options = {
+    cwd: os.tmpdir(), // fuori dal progetto: niente CLAUDE.md o impostazioni di progetto
+    env: childEnv(),
+    windowsHide: true,
+  };
+  if (!IS_WINDOWS || !file.toLowerCase().endsWith(".cmd")) return spawn(file, args, options);
+  const line = [file, ...args].map(quoteForCmd).join(" ");
+  return spawn(system32("cmd.exe"), ["/d", "/v:off", "/s", "/c", `"${line}"`], { ...options, windowsVerbatimArguments: true });
+}
+
+/** Ferma la CLI. Su Windows kill() chiuderebbe solo cmd.exe, lasciando attivo il processo vero. */
+function stop(child: ChildProcessWithoutNullStreams) {
+  if (!IS_WINDOWS || !child.pid) {
+    child.kill();
+    return;
+  }
+  spawn(system32("taskkill.exe"), ["/pid", String(child.pid), "/t", "/f"], { windowsHide: true, stdio: "ignore" }).on("error", () => child.kill());
+}
+
+function runOnce(file: string, args: string[], stdin: string | null, timeoutMs: number): Promise<RunResult> {
   return new Promise((resolve, reject) => {
-    const child = spawn(command, args, {
-      cwd: os.tmpdir(), // fuori dal progetto: niente CLAUDE.md o impostazioni di progetto
-      env: childEnv(),
-      shell: useShell,
-      windowsHide: true,
-    });
+    const child = spawnClaude(file, args);
     let stdout = "";
     let stderr = "";
     let settled = false;
     const timer = setTimeout(() => {
       if (settled) return;
       settled = true;
-      child.kill();
+      stop(child);
       reject(new AIError("timeout", `Claude Code non ha risposto entro ${Math.round(timeoutMs / 1000)}s`));
     }, timeoutMs);
 
@@ -62,40 +120,25 @@ function runOnce(command: string, args: string[], stdin: string | null, timeoutM
       clearTimeout(timer);
       resolve({ stdout, stderr, code });
     });
+    child.stdin.on("error", () => {}); // processo già terminato: l'esito arriva da "close"
     if (stdin !== null) child.stdin.end(stdin, "utf8");
     else child.stdin.end();
   });
 }
 
-/** Esegue la CLI; su Windows riprova con la shell se il comando è uno shim .cmd (installazione via npm). */
-async function runClaude(s: AISettings, args: string[], stdin: string | null, timeoutMs: number): Promise<RunResult> {
-  const command = s.claudeCodePath.trim() || "claude";
+async function runClaude(s: ServerSettings, args: string[], stdin: string | null, timeoutMs: number): Promise<RunResult> {
+  const file = resolveExecutable(s.claudeCodePath);
+  if (!file) {
+    throw new AIError(
+      "offline",
+      `CLI di Claude Code non trovata ("${s.claudeCodePath}"). Installala e verifica che il comando sia nel PATH, oppure indica il percorso completo nelle Impostazioni.`,
+    );
+  }
   try {
-    return await runOnce(command, args, stdin, timeoutMs, false);
+    return await runOnce(file, args, stdin, timeoutMs);
   } catch (err) {
-    const e = err as NodeJS.ErrnoException;
-    if (e.code === "ENOENT" && process.platform === "win32") {
-      let viaShell: RunResult | null = null;
-      try {
-        // Con la shell gli argomenti vanno quotati; i nostri sono semplici (niente testo libero).
-        const quoted = args.map((a) => (a === "" ? '""' : /[\s"]/.test(a) ? `"${a.replace(/"/g, '\\"')}"` : a));
-        viaShell = await runOnce(command, quoted, stdin, timeoutMs, true);
-      } catch {
-        /* cade nell'errore sotto */
-      }
-      // cmd.exe: comando inesistente => codice 9009 o messaggio "non è riconosciuto / is not recognized"
-      const notFound =
-        !!viaShell && viaShell.code !== 0 && (viaShell.code === 9009 || /riconosciuto|not recognized/i.test(viaShell.stderr));
-      if (viaShell && !notFound) return viaShell;
-    }
-    if (e instanceof AIError) throw e;
-    if (e.code === "ENOENT") {
-      throw new AIError(
-        "offline",
-        `CLI di Claude Code non trovata ("${command}"). Installala e verifica che il comando sia nel PATH, oppure indica il percorso completo nelle Impostazioni.`,
-      );
-    }
-    throw new AIError("offline", `Impossibile avviare Claude Code: ${e.message}`);
+    if (err instanceof AIError) throw err;
+    throw new AIError("offline", `Impossibile avviare Claude Code: ${(err as Error).message}`);
   }
 }
 
@@ -116,7 +159,7 @@ interface CliResult {
   result?: string;
 }
 
-export async function chatClaudeCode(s: AISettings, messages: ChatMessage[]): Promise<string> {
+export async function chatClaudeCode(s: ServerSettings, messages: ChatMessage[]): Promise<string> {
   const { system, prompt } = toPrompt(messages);
   // Il system prompt passa da un file temporaneo: evita problemi di quoting e di lunghezza della riga di comando.
   const sysFile = path.join(os.tmpdir(), `studio-hub-sys-${randomUUID()}.txt`);
@@ -126,7 +169,7 @@ export async function chatClaudeCode(s: AISettings, messages: ChatMessage[]): Pr
     "--output-format",
     "json",
     "--model",
-    s.claudeCodeModel.trim() || "sonnet",
+    s.claudeCodeModel,
     "--system-prompt-file",
     sysFile,
     "--tools",
@@ -143,14 +186,14 @@ export async function chatClaudeCode(s: AISettings, messages: ChatMessage[]): Pr
       /* output non JSON: gestito sotto */
     }
     if (!parsed) {
-      const detail = (stderr || stdout).trim().slice(0, 400);
+      const detail = (stderr || stdout).trim().slice(0, 100);
       if (/log ?in|not logged|authenticat/i.test(detail)) {
         throw new AIError("config", `Claude Code non è autenticato: esegui "claude" e poi /login. (${detail})`);
       }
       throw new AIError("upstream", `Claude Code è terminato con codice ${code}: ${detail || "nessun output"}`);
     }
     if (parsed.is_error || parsed.subtype !== "success") {
-      const msg = parsed.result ?? parsed.subtype ?? "errore sconosciuto";
+      const msg = (parsed.result ?? parsed.subtype ?? "errore sconosciuto").slice(0, 100);
       if (/limit|quota|usage/i.test(msg)) {
         throw new AIError("upstream", `Limite di utilizzo dell'abbonamento raggiunto: ${msg}`);
       }
@@ -171,17 +214,30 @@ export interface ClaudeCodeAuth {
 // `claude auth status` costa circa un secondo: il risultato viene tenuto in cache.
 let authCache: { key: string; at: number; value: ClaudeCodeAuth } | null = null;
 const AUTH_TTL_MS = 2 * 60_000;
+/** Controllo in corso: più richieste di stato insieme avviano un solo processo. */
+let authPending: { key: string; value: Promise<ClaudeCodeAuth> } | null = null;
 
-export async function claudeCodeAuthStatus(s: AISettings): Promise<ClaudeCodeAuth> {
+export async function claudeCodeAuthStatus(s: ServerSettings): Promise<ClaudeCodeAuth> {
   const key = s.claudeCodePath;
   if (authCache && authCache.key === key && Date.now() - authCache.at < AUTH_TTL_MS) return authCache.value;
+  if (authPending?.key === key) return authPending.value;
+  const pending = { key, value: fetchAuthStatus(s, key) };
+  authPending = pending;
+  try {
+    return await pending.value;
+  } finally {
+    if (authPending === pending) authPending = null;
+  }
+}
+
+async function fetchAuthStatus(s: ServerSettings, key: string): Promise<ClaudeCodeAuth> {
   const { stdout, stderr } = await runClaude(s, ["auth", "status"], null, 20_000);
   let value: ClaudeCodeAuth;
   try {
     const j = JSON.parse(stdout.trim()) as ClaudeCodeAuth;
     value = { loggedIn: !!j.loggedIn, authMethod: j.authMethod, subscriptionType: j.subscriptionType };
   } catch {
-    throw new AIError("upstream", `Risposta inattesa da "claude auth status": ${(stderr || stdout).trim().slice(0, 200)}`);
+    throw new AIError("upstream", `Risposta inattesa da "claude auth status": ${(stderr || stdout).trim().slice(0, 100)}`);
   }
   authCache = { key, at: Date.now(), value };
   return value;

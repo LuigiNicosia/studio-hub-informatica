@@ -1,31 +1,51 @@
 import "server-only";
-import { DEFAULT_SETTINGS, type AISettings } from "../types";
+import type { ServerSettings } from "../types";
+import { readDb } from "./db";
 import { AIError, type ChatMessage } from "./errors";
 import { chatClaudeCode, claudeCodeAuthStatus } from "./claudeCode";
+import { DEFAULT_SERVER_SETTINGS, sanitizeSettings } from "./settingsRules";
 
-// Adapter LLM lato server. Il client invia le proprie impostazioni a ogni
-// richiesta; i valori mancanti vengono presi da .env.local e poi dai default.
-// Passare dal server evita problemi di CORS con i server locali e tiene
-// eventuali chiavi lette da .env fuori dal browser.
+// Adapter LLM lato server. Le impostazioni vengono lette da db.json e .env.local,
+// mai dalla richiesta: chi chiama l'API non può scegliere il comando da eseguire
+// né l'indirizzo da contattare. Passare dal server evita anche i problemi di CORS
+// con i server locali e tiene la API key fuori dal browser.
 
 export { AIError, type AIErrorCode, type ChatMessage } from "./errors";
 
-export function resolveSettings(partial: Partial<AISettings> | undefined): AISettings {
-  const s = { ...DEFAULT_SETTINGS, ...(partial ?? {}) };
-  if (!partial?.claudeCodePath && process.env.CLAUDE_CODE_PATH) s.claudeCodePath = process.env.CLAUDE_CODE_PATH;
-  if (!partial?.localBaseUrl && process.env.LOCAL_LLM_BASE_URL) s.localBaseUrl = process.env.LOCAL_LLM_BASE_URL;
-  if (!s.localModel && process.env.LOCAL_LLM_MODEL) s.localModel = process.env.LOCAL_LLM_MODEL;
-  if (!s.anthropicApiKey && process.env.ANTHROPIC_API_KEY) s.anthropicApiKey = process.env.ANTHROPIC_API_KEY;
-  if (!partial?.anthropicModel && process.env.ANTHROPIC_MODEL) s.anthropicModel = process.env.ANTHROPIC_MODEL;
-  s.localBaseUrl = s.localBaseUrl.replace(/\/+$/, "");
-  return s;
+/** Impostazioni salvate; dove è rimasto il valore predefinito vale .env.local. Tutto validato. */
+export async function loadAISettings(): Promise<ServerSettings> {
+  const s = { ...(await readDb()).settings };
+  const env = process.env;
+  const d = DEFAULT_SERVER_SETTINGS;
+  if (s.claudeCodePath === d.claudeCodePath && env.CLAUDE_CODE_PATH) s.claudeCodePath = env.CLAUDE_CODE_PATH;
+  if (s.localBaseUrl === d.localBaseUrl && env.LOCAL_LLM_BASE_URL) s.localBaseUrl = env.LOCAL_LLM_BASE_URL;
+  if (!s.localModel && env.LOCAL_LLM_MODEL) s.localModel = env.LOCAL_LLM_MODEL;
+  if (!s.anthropicApiKey && env.ANTHROPIC_API_KEY) s.anthropicApiKey = env.ANTHROPIC_API_KEY;
+  if (s.anthropicModel === d.anthropicModel && env.ANTHROPIC_MODEL) s.anthropicModel = env.ANTHROPIC_MODEL;
+  const { settings, warnings } = sanitizeSettings(s);
+  if (warnings.length) console.warn("[.env.local]", warnings.join(" "));
+  return settings;
+}
+
+/** Dettaglio di un errore esterno: al client arrivano al massimo 100 caratteri. */
+async function errorDetail(res: Response): Promise<string> {
+  const body = await res.text().catch(() => "");
+  let detail = body;
+  try {
+    const j = JSON.parse(body) as { error?: { message?: string } | string };
+    detail = String((typeof j.error === "string" ? j.error : j.error?.message) ?? body);
+  } catch {
+    /* risposta non JSON */
+  }
+  return detail.replace(/\s+/g, " ").trim().slice(0, 100);
 }
 
 async function fetchWithTimeout(url: string, init: RequestInit, ms: number): Promise<Response> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), ms);
   try {
-    return await fetch(url, { ...init, signal: ctrl.signal });
+    // Nessun redirect: un server locale non deve poterci rimandare verso altri indirizzi
+    return await fetch(url, { ...init, signal: ctrl.signal, redirect: "error" });
   } catch (err) {
     if ((err as Error).name === "AbortError") {
       throw new AIError("timeout", `Nessuna risposta da ${url} entro ${Math.round(ms / 1000)}s`);
@@ -38,14 +58,14 @@ async function fetchWithTimeout(url: string, init: RequestInit, ms: number): Pro
 
 // ---------- Provider locale (API compatibile OpenAI) ----------
 
-export async function listLocalModels(s: AISettings, timeoutMs = 4000): Promise<string[]> {
+export async function listLocalModels(s: ServerSettings, timeoutMs = 4000): Promise<string[]> {
   const res = await fetchWithTimeout(`${s.localBaseUrl}/models`, { method: "GET" }, timeoutMs);
   if (!res.ok) throw new AIError("upstream", `Il server locale ha risposto ${res.status}`);
   const data = (await res.json()) as { data?: { id: string }[] };
   return (data.data ?? []).map((m) => m.id);
 }
 
-async function chatLocal(s: AISettings, messages: ChatMessage[]): Promise<string> {
+async function chatLocal(s: ServerSettings, messages: ChatMessage[]): Promise<string> {
   let model = s.localModel;
   if (!model) {
     const models = await listLocalModels(s);
@@ -68,8 +88,7 @@ async function chatLocal(s: AISettings, messages: ChatMessage[]): Promise<string
     10 * 60_000, // i modelli locali possono essere lenti
   );
   if (!res.ok) {
-    const body = await res.text().catch(() => "");
-    throw new AIError("upstream", `Server locale: HTTP ${res.status} ${body.slice(0, 300)}`);
+    throw new AIError("upstream", `Server locale: HTTP ${res.status} ${await errorDetail(res)}`);
   }
   const data = (await res.json()) as {
     choices?: { message?: { content?: string; reasoning_content?: string } }[];
@@ -81,7 +100,7 @@ async function chatLocal(s: AISettings, messages: ChatMessage[]): Promise<string
 
 // ---------- Provider Anthropic (opzionale) ----------
 
-async function chatAnthropic(s: AISettings, messages: ChatMessage[]): Promise<string> {
+async function chatAnthropic(s: ServerSettings, messages: ChatMessage[]): Promise<string> {
   if (!s.anthropicApiKey) {
     throw new AIError("config", "Nessuna API key Anthropic: impostala nelle Impostazioni o in .env.local.");
   }
@@ -109,8 +128,7 @@ async function chatAnthropic(s: AISettings, messages: ChatMessage[]): Promise<st
     5 * 60_000,
   );
   if (!res.ok) {
-    const body = await res.text().catch(() => "");
-    throw new AIError("upstream", `Anthropic: HTTP ${res.status} ${body.slice(0, 300)}`);
+    throw new AIError("upstream", `Anthropic: HTTP ${res.status} ${await errorDetail(res)}`);
   }
   const data = (await res.json()) as { content?: { type: string; text?: string }[] };
   return (data.content ?? [])
@@ -120,7 +138,7 @@ async function chatAnthropic(s: AISettings, messages: ChatMessage[]): Promise<st
     .trim();
 }
 
-export async function chat(settings: AISettings, messages: ChatMessage[]): Promise<string> {
+export async function chat(settings: ServerSettings, messages: ChatMessage[]): Promise<string> {
   switch (settings.provider) {
     case "off":
       throw new AIError("disabled", "Il motore AI è disattivato nelle impostazioni.");
@@ -136,13 +154,13 @@ export async function chat(settings: AISettings, messages: ChatMessage[]): Promi
 
 export interface AIStatus {
   online: boolean;
-  provider: AISettings["provider"];
+  provider: ServerSettings["provider"];
   model?: string;
   models?: string[];
   message: string;
 }
 
-export async function checkStatus(s: AISettings): Promise<AIStatus> {
+export async function checkStatus(s: ServerSettings): Promise<AIStatus> {
   if (s.provider === "off") {
     return { online: false, provider: "off", message: "Motore AI disattivato (modalità offline)." };
   }

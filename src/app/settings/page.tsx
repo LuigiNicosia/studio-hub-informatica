@@ -7,7 +7,7 @@ import { WEEKDAY_NAMES } from "@/lib/dates";
 import ThemeToggle from "@/components/ThemeToggle";
 import { useStore, type AIStatusState } from "@/lib/store";
 import { callAI } from "@/lib/ai/client";
-import type { AIProvider, AISettings, Database } from "@/lib/types";
+import type { AIProvider, AISettings } from "@/lib/types";
 import { seedSubjects } from "@/lib/seed";
 import { Button, Card, ErrorBox } from "@/components/ui";
 
@@ -27,7 +27,8 @@ const PROVIDERS: { value: AIProvider; title: string; desc: string; Icon: typeof 
 
 export default function SettingsPage() {
   const settings = useStore((s) => s.settings);
-  const updateSettings = useStore((s) => s.updateSettings);
+  const saveSettings = useStore((s) => s.saveSettings);
+  const importBackup = useStore((s) => s.importBackup);
   const refreshAIStatus = useStore((s) => s.refreshAIStatus);
   const replaceAll = useStore((s) => s.replaceAll);
   const subjects = useStore((s) => s.subjects);
@@ -42,6 +43,10 @@ export default function SettingsPage() {
   const [sample, setSample] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [warnings, setWarnings] = useState<string[]>([]);
+  /** Nuova API key in corso di scrittura: quella salvata non arriva mai al browser */
+  const [newKey, setNewKey] = useState("");
   const importRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => setForm(settings), [settings]);
@@ -51,15 +56,27 @@ export default function SettingsPage() {
     setSaved(false);
   };
 
+  /** Salva sul server, che può correggere i valori non ammessi: gli avvisi vengono mostrati. */
+  async function persistForm(apiKey: string | null | undefined = newKey.trim() || undefined) {
+    const r = await saveSettings(form, apiKey);
+    setForm(r.settings);
+    setWarnings(r.warnings);
+    setNewKey("");
+    setSaved(true);
+  }
+
+  // Il server usa solo le impostazioni salvate, quindi la prova le salva prima
   async function runTest() {
     setTesting(true);
     setError(null);
     setSample(null);
+    setTest(null);
     try {
-      const st = await refreshAIStatus(form);
+      await persistForm();
+      const st = await refreshAIStatus();
       setTest(st);
       if (st.online) {
-        const text = await callAI(form, [{ role: "user", content: "Rispondi solo con: 'Motore AI pronto.'" }]);
+        const text = await callAI([{ role: "user", content: "Rispondi solo con: 'Motore AI pronto.'" }]);
         setSample(text.slice(0, 200));
       }
     } catch (err) {
@@ -69,14 +86,22 @@ export default function SettingsPage() {
     }
   }
 
-  function save() {
-    updateSettings(form);
-    setSaved(true);
-    void refreshAIStatus();
+  async function save(apiKey?: string | null) {
+    setSaving(true);
+    setError(null);
+    try {
+      await persistForm(apiKey);
+      void refreshAIStatus();
+    } catch (err) {
+      setError(`Salvataggio non riuscito: ${(err as Error).message}`);
+    } finally {
+      setSaving(false);
+    }
   }
 
   function exportData() {
-    const db: Database = { version: 1, subjects, settings: { ...settings, anthropicApiKey: "" }, prefs, languages };
+    const { hasAnthropicKey: _, ...exported } = settings;
+    const db = { version: 1, subjects, settings: exported, prefs, languages };
     const blob = new Blob([JSON.stringify(db, null, 2)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -88,15 +113,12 @@ export default function SettingsPage() {
   async function importData(file: File | undefined) {
     if (!file) return;
     try {
-      const db = JSON.parse(await file.text()) as Database;
+      const db = JSON.parse(await file.text()) as { subjects?: unknown };
       if (!Array.isArray(db.subjects)) throw new Error("file non valido: manca l'elenco delle materie");
       if (!confirm(`Importare ${db.subjects.length} materie? I dati attuali verranno sostituiti.`)) return;
-      replaceAll({
-        subjects: db.subjects,
-        settings: { ...settings, ...(db.settings ?? {}), anthropicApiKey: settings.anthropicApiKey },
-        prefs: { ...prefs, ...(db.prefs ?? {}) },
-        languages: Array.isArray(db.languages) ? db.languages : languages,
-      });
+      setError(null);
+      await importBackup(db);
+      void refreshAIStatus();
     } catch (err) {
       setError(`Importazione fallita: ${(err as Error).message}`);
     } finally {
@@ -141,7 +163,10 @@ export default function SettingsPage() {
             <label className="space-y-1 text-sm">
               <span className="text-zinc-400">URL base (compatibile OpenAI)</span>
               <input className={input} value={form.localBaseUrl} onChange={(e) => set("localBaseUrl", e.target.value)} />
-              <span className="text-xs text-zinc-500">LM Studio: :1234/v1 · llama-server: :8080/v1 · Ollama: :11434/v1</span>
+              <span className="text-xs text-zinc-500">
+                LM Studio: :1234/v1 · llama-server: :8080/v1 · Ollama: :11434/v1. Per un altro PC di casa autorizza prima il suo
+                indirizzo in .env.local (LOCAL_LLM_ALLOWED_HOSTS).
+              </span>
             </label>
             <label className="space-y-1 text-sm">
               <span className="text-zinc-400">Modello</span>
@@ -162,7 +187,7 @@ export default function SettingsPage() {
                   onChange={(e) => set("localModel", e.target.value)}
                 />
               )}
-              <span className="text-xs text-zinc-500">Premi &quot;Testa connessione&quot; per caricare l&apos;elenco dei modelli.</span>
+              <span className="text-xs text-zinc-500">Premi &quot;Salva e testa connessione&quot; per caricare l&apos;elenco dei modelli.</span>
             </label>
           </div>
         )}
@@ -213,12 +238,30 @@ export default function SettingsPage() {
               <span className="text-zinc-400">API key</span>
               <input
                 type="password"
+                autoComplete="off"
                 className={input}
-                value={form.anthropicApiKey}
-                placeholder="vuoto = usa ANTHROPIC_API_KEY da .env.local"
-                onChange={(e) => set("anthropicApiKey", e.target.value)}
+                value={newKey}
+                placeholder={settings.hasAnthropicKey ? "Chiave salvata: scrivi per sostituirla" : "vuoto = usa ANTHROPIC_API_KEY da .env.local"}
+                onChange={(e) => {
+                  setNewKey(e.target.value);
+                  setSaved(false);
+                }}
               />
-              <span className="text-xs text-zinc-500">Salvata in chiaro in data/db.json sul tuo PC (esclusa dagli export).</span>
+              <span className="block text-xs text-zinc-500">
+                Salvata in chiaro in data/db.json sul tuo PC: non viene mai rimandata al browser né inclusa negli export.
+              </span>
+              {settings.hasAnthropicKey && (
+                <button
+                  type="button"
+                  disabled={saving || testing}
+                  onClick={() => {
+                    if (confirm("Cancellare la API key salvata?")) void save(null);
+                  }}
+                  className="text-xs text-red-400 hover:underline disabled:opacity-50"
+                >
+                  Cancella la chiave salvata
+                </button>
+              )}
             </label>
             <label className="space-y-1 text-sm">
               <span className="text-zinc-400">Modello</span>
@@ -262,14 +305,24 @@ export default function SettingsPage() {
         )}
 
         <div className="flex flex-wrap items-center gap-2">
-          <Button onClick={save}>Salva impostazioni</Button>
+          <Button loading={saving} disabled={testing} onClick={() => void save()}>
+            Salva impostazioni
+          </Button>
           {form.provider !== "off" && (
-            <Button variant="secondary" loading={testing} onClick={runTest}>
-              <PlugZap className="h-4 w-4" /> Testa connessione
+            <Button variant="secondary" loading={testing} disabled={saving} title="Salva le impostazioni e prova il motore AI" onClick={runTest}>
+              <PlugZap className="h-4 w-4" /> Salva e testa connessione
             </Button>
           )}
           {saved && <span className="text-sm text-emerald-400">Salvate.</span>}
         </div>
+
+        {warnings.length > 0 && (
+          <ul className="space-y-1 rounded-lg bg-amber-950/40 px-3 py-2 text-sm text-amber-200">
+            {warnings.map((w) => (
+              <li key={w}>{w}</li>
+            ))}
+          </ul>
+        )}
 
         {test && (
           <div

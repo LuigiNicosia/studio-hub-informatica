@@ -36,8 +36,14 @@ interface StoreState {
   ai: AIStatusState;
 
   load: () => Promise<void>;
-  refreshAIStatus: (override?: AISettings) => Promise<AIStatusState>;
-  updateSettings: (patch: Partial<AISettings>) => void;
+  refreshAIStatus: () => Promise<AIStatusState>;
+  /**
+   * Salva subito le impostazioni e attende il server, che può correggerle.
+   * apiKey: testo = sostituisci la chiave, null = cancellala, assente = non toccarla.
+   */
+  saveSettings: (settings: AISettings, apiKey?: string | null) => Promise<{ settings: AISettings; warnings: string[] }>;
+  /** Importa un backup passando dalla validazione del server */
+  importBackup: (data: unknown) => Promise<void>;
   replaceAll: (db: Pick<Database, "subjects" | "settings"> & { prefs?: StudyPrefs; languages?: LanguageTrack[] }) => void;
   prefs: StudyPrefs;
   updatePrefs: (patch: Partial<StudyPrefs>) => void;
@@ -80,28 +86,57 @@ function snapshot(state: StoreState): Database {
   return { version: 1, subjects: state.subjects, settings: state.settings, prefs: state.prefs, languages: state.languages };
 }
 
-async function persist(get: () => StoreState, set: (p: Partial<StoreState>) => void) {
+interface SaveResult {
+  settings: AISettings;
+  warnings: string[];
+}
+
+/** Invia JSON al server e restituisce la risposta, o lancia il messaggio d'errore del server. */
+async function sendJson<T>(method: "PUT" | "POST", url: string, body: unknown): Promise<T> {
+  const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const data = (await res.json().catch(() => ({}))) as T & { error?: string };
+  if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
+  return data;
+}
+
+// Le scritture partono una alla volta, così un autosave lento non può arrivare
+// dopo un salvataggio delle impostazioni e riportare i valori vecchi.
+let writing: Promise<unknown> = Promise.resolve();
+
+function enqueue<T>(job: () => Promise<T>): Promise<T> {
+  const run = writing.then(job);
+  writing = run.catch(() => {});
+  return run;
+}
+
+/** La chiave viaggia solo quando l'utente la cambia: gli autosave non la contengono mai. */
+async function persist(get: () => StoreState, set: (p: Partial<StoreState>) => void, apiKey?: string | null): Promise<SaveResult> {
   set({ saveState: "saving" });
   try {
-    const res = await fetch("/api/db", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(snapshot(get())),
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const db = snapshot(get());
+    const body = apiKey === undefined ? db : { ...db, settings: { ...db.settings, anthropicApiKey: apiKey } };
+    const saved = await sendJson<SaveResult>("PUT", "/api/db", body);
     set({ saveState: "saved" });
-  } catch {
+    return saved;
+  } catch (err) {
     set({ saveState: "error" });
+    throw err;
   }
 }
 
 export const useStore = create<StoreState>()((set, get) => {
+  const cancelTimer = () => {
+    if (saveTimer) clearTimeout(saveTimer);
+    saveTimer = null;
+  };
+
   const scheduleSave = () => {
     if (!get().loaded) return;
-    if (saveTimer) clearTimeout(saveTimer);
+    cancelTimer();
     saveTimer = setTimeout(() => {
       saveTimer = null;
-      void persist(get, set);
+      // L'errore è già segnalato da saveState
+      enqueue(() => persist(get, set)).catch(() => {});
     }, 700);
   };
 
@@ -158,28 +193,46 @@ export const useStore = create<StoreState>()((set, get) => {
       void get().refreshAIStatus();
     },
 
-    async refreshAIStatus(override) {
-      const settings = override ?? get().settings;
+    async refreshAIStatus() {
       set((s) => ({ ai: { ...s.ai, checking: true } }));
       let next: AIStatusState;
       try {
         const res = await fetch("/api/ai/status", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ settings }),
+          body: "{}",
         });
-        const data = (await res.json()) as { online: boolean; message: string; model?: string; models?: string[] };
-        next = { checked: true, checking: false, ...data };
+        const data = (await res.json()) as { online?: boolean; message?: string; error?: string; model?: string; models?: string[] };
+        next = {
+          checked: true,
+          checking: false,
+          online: !!data.online,
+          message: data.message ?? data.error ?? `HTTP ${res.status}`,
+          model: data.model,
+          models: data.models,
+        };
       } catch (err) {
         next = { checked: true, checking: false, online: false, message: `Server dell'app non raggiungibile: ${(err as Error).message}` };
       }
-      if (!override) set({ ai: next });
-      else set((s) => ({ ai: { ...s.ai, checking: false } }));
+      set({ ai: next });
       return next;
     },
 
-    updateSettings(patch) {
-      commit((s) => ({ settings: { ...s.settings, ...patch } }));
+    async saveSettings(settings, apiKey) {
+      cancelTimer();
+      set({ settings });
+      const saved = await enqueue(() => persist(get, set, apiKey));
+      const clean = { ...DEFAULT_SETTINGS, ...saved.settings };
+      set({ settings: clean });
+      return { settings: clean, warnings: saved.warnings };
+    },
+
+    async importBackup(data) {
+      cancelTimer();
+      const db = await enqueue(() => sendJson<Database>("POST", "/api/db/import", data));
+      // Un autosave programmato durante l'import riscriverebbe i dati vecchi
+      cancelTimer();
+      set({ subjects: db.subjects, settings: { ...DEFAULT_SETTINGS, ...db.settings }, prefs: db.prefs, languages: db.languages, saveState: "saved" });
     },
 
     updatePrefs(patch) {

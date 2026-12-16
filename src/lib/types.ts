@@ -334,13 +334,17 @@ export interface AISettings {
   claudeCodePath: string;
   /** Alias o nome completo del modello: sonnet, opus, haiku, ... */
   claudeCodeModel: string;
-  anthropicApiKey: string;
+  /** true se una API key è salvata sul server: la chiave non arriva mai al browser */
+  hasAnthropicKey: boolean;
   anthropicModel: string;
   temperature: number;
   maxTokens: number;
   /** Quanti caratteri di materiale includere al massimo nei prompt */
   maxContextChars: number;
 }
+
+/** Impostazioni come sono salvate in db.json: solo lato server */
+export type ServerSettings = Omit<AISettings, "hasAnthropicKey"> & { anthropicApiKey: string };
 
 // ---------- Ripasso linguaggi ----------
 
@@ -410,13 +414,15 @@ export interface Database {
   languages: LanguageTrack[];
 }
 
+export type ServerDatabase = Omit<Database, "settings"> & { settings: ServerSettings };
+
 export const DEFAULT_SETTINGS: AISettings = {
   provider: "local",
   localBaseUrl: "http://localhost:1234/v1",
   localModel: "",
   claudeCodePath: "claude",
   claudeCodeModel: "sonnet",
-  anthropicApiKey: "",
+  hasAnthropicKey: false,
   anthropicModel: "claude-sonnet-5-5",
   temperature: 0.4,
   maxTokens: 4096,

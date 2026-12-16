@@ -1,11 +1,13 @@
 import { NextResponse } from "next/server";
-import { checkStatus, resolveSettings } from "@/lib/server/llm";
-import type { AISettings } from "@/lib/types";
+import { checkStatus, loadAISettings } from "@/lib/server/llm";
 
 export const dynamic = "force-dynamic";
 
-export async function POST(req: Request) {
-  const body = (await req.json().catch(() => ({}))) as { settings?: Partial<AISettings> };
-  const status = await checkStatus(resolveSettings(body.settings));
-  return NextResponse.json(status);
+/** Il corpo della richiesta è ignorato: le impostazioni vengono solo da db.json e .env.local. */
+export async function POST() {
+  try {
+    return NextResponse.json(await checkStatus(await loadAISettings()));
+  } catch (err) {
+    return NextResponse.json({ online: false, message: `Impossibile leggere le impostazioni: ${(err as Error).message}` }, { status: 500 });
+  }
 }

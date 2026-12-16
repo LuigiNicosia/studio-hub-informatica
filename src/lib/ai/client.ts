@@ -85,13 +85,14 @@ export class AIRequestError extends Error {
   }
 }
 
-export async function callAI(settings: AISettings, messages: ChatMessage[]): Promise<string> {
+/** Provider, modello e chiave li legge il server da db.json: qui si mandano solo i messaggi. */
+export async function callAI(messages: ChatMessage[]): Promise<string> {
   let res: Response;
   try {
     res = await fetch("/api/ai", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ settings, messages }),
+      body: JSON.stringify({ messages }),
     });
   } catch (err) {
     throw new AIRequestError(`Server dell'app non raggiungibile: ${(err as Error).message}`, "offline");
@@ -107,19 +108,18 @@ export async function callAI(settings: AISettings, messages: ChatMessage[]): Pro
  * Se la risposta non è valida, fa un tentativo di "riparazione" chiedendo al modello di correggerla.
  */
 async function callJson<S extends z.ZodType>(
-  settings: AISettings,
   system: string,
   user: string,
   schema: S,
 ): Promise<z.infer<S>> {
-  const raw = await callAI(settings, [
+  const raw = await callAI([
     { role: "system", content: system },
     { role: "user", content: user },
   ]);
   try {
     return schema.parse(extractJson(raw));
   } catch (firstErr) {
-    const repaired = await callAI(settings, [
+    const repaired = await callAI([
       {
         role: "system",
         content: `Sei un validatore JSON. Correggi l'input in modo che sia JSON valido e rispetti lo schema descritto nella richiesta originale.\n${JSON_RULES}`,
@@ -192,7 +192,7 @@ export async function digestMaterial(
     onProgress?.(
       `Leggo "${material.name}"${first ? `: slide ${first}–${last}${material.pages ? ` di ${material.pages}` : ""}` : `: parte ${i + 1} di ${batches.length}`}…`,
     );
-    const text = await callAI(settings, [
+    const text = await callAI([
       { role: "system", content: DIGEST_SYSTEM },
       {
         role: "user",
@@ -256,7 +256,7 @@ export async function generatePlan(
 ): Promise<{ plan: PlanResult; digests: Record<string, string> }> {
   const { context, digests } = await buildPlanContext(settings, input.materials, onProgress);
   onProgress?.("Costruisco il piano di studio…");
-  const plan = await callJson(settings, tutorSystem(input.mode), planPrompt({ ...input, context }), PlanSchema);
+  const plan = await callJson(tutorSystem(input.mode), planPrompt({ ...input, context }), PlanSchema);
   return { plan, digests };
 }
 
@@ -273,7 +273,7 @@ export async function generateLesson(
     `${lesson.title} ${lesson.summary} ${block.title}`,
     Math.floor(settings.maxContextChars * 0.7),
   );
-  const r = await callJson(settings, tutorSystem(subject.mode), lessonPrompt(subject, block, lesson, context), LessonSchema);
+  const r = await callJson(tutorSystem(subject.mode), lessonPrompt(subject, block, lesson, context), LessonSchema);
   const body = subject.mode === "exam" ? splitBeyond(r.markdown) : { markdown: r.markdown };
   return {
     markdown: body.markdown,
@@ -305,7 +305,6 @@ export async function generateDiagramVariant(
   request = "",
 ): Promise<Diagram> {
   const r = await callJson(
-    settings,
     tutorSystem(mode),
     diagramVariantPrompt(lesson, base?.mermaid ?? null, variant, request),
     DiagramSchema,
@@ -314,7 +313,7 @@ export async function generateDiagramVariant(
 }
 
 export async function repairDiagram(settings: AISettings, diagram: Diagram, error: string): Promise<string> {
-  const r = await callJson(settings, tutorSystem("knowledge"), diagramRepairPrompt(diagram.mermaid, error), DiagramSchema);
+  const r = await callJson(tutorSystem("knowledge"), diagramRepairPrompt(diagram.mermaid, error), DiagramSchema);
   return cleanMermaid(r.mermaid);
 }
 
@@ -330,7 +329,6 @@ export async function reviewCode(
 ): Promise<CodeReview> {
   const ex = lesson.content?.exercise;
   const r = await callJson(
-    settings,
     tutorSystem(mode),
     reviewPrompt({
       lesson,
@@ -391,7 +389,7 @@ export async function getHint(
   previousHints: string[],
 ): Promise<string> {
   const ask = async (stricter: boolean) => {
-    const r = await callJson(settings, tutorSystem("knowledge"), hintPrompt({ exercise, code, level, previousHints, stricter }), HintSchema);
+    const r = await callJson(tutorSystem("knowledge"), hintPrompt({ exercise, code, level, previousHints, stricter }), HintSchema);
     return r.hint.trim();
   };
   const first = await ask(false);
@@ -417,7 +415,7 @@ export async function generateQuiz(settings: AISettings, subject: Subject, fullB
   );
   // Rigenerando, le domande attuali vengono passate al modello perché ne crei di nuove
   const previous = (block.quiz?.questions ?? []).map((q) => q.prompt.replace(/\s+/g, " ").slice(0, 240));
-  const r = await callJson(settings, tutorSystem(subject.mode), quizPrompt(subject, block, context, previous), QuizSchema);
+  const r = await callJson(tutorSystem(subject.mode), quizPrompt(subject, block, context, previous), QuizSchema);
   return { questions: toQuizQuestions(r.questions, block.lessons), passThreshold: 0.6, generatedAt: nowIso() };
 }
 
@@ -461,7 +459,7 @@ function toQuizQuestions(raw: QuizResult["questions"], lessons: Lesson[] = []): 
 // ---------- Flashcard ----------
 
 export async function generateFlashcards(settings: AISettings, subject: Subject, lesson: Lesson): Promise<Flashcard[]> {
-  const r = await callJson(settings, tutorSystem(subject.mode), flashcardsPrompt(subject, lesson), FlashcardsSchema);
+  const r = await callJson(tutorSystem(subject.mode), flashcardsPrompt(subject, lesson), FlashcardsSchema);
   return r.cards
     .filter((c) => c.front.trim() && c.back.trim())
     .map((c) =>
@@ -489,7 +487,6 @@ export async function generateMockExam(
   const topics = subject.blocks.flatMap((b) => b.lessons.filter((l) => l.priority !== "low").map((l) => l.title)).join(" ");
   const context = selectRelevantContext(others, topics, Math.floor(settings.maxContextChars * (pastExams ? 0.3 : 0.6)));
   const r = await callJson(
-    settings,
     tutorSystem("exam"),
     mockExamPrompt({ subject, questionCount: opts.questionCount, durationMin: opts.durationMin, pastExams, context }),
     QuizSchema,
@@ -578,7 +575,6 @@ export async function gradeQuiz(
   if (needsAI.length && aiOnline) {
     try {
       const r = await callJson(
-        settings,
         tutorSystem(mode),
         gradePrompt(
           needsAI.map((q) => ({ id: q.id, type: q.type, prompt: q.prompt, code: q.code, expected: q.expected, answer: answers[q.id] ?? "" })),
@@ -629,7 +625,7 @@ export async function setupLanguageTrack(
   lessons: string[],
   baseTopics: string[],
 ): Promise<{ topics: LangTopic[]; diagnostic: NonNullable<LanguageTrack["diagnostic"]> }> {
-  const r = await callJson(settings, languageSystem(label), languageSetupPrompt({ language: label, lessons, baseTopics }), LanguageSetupSchema);
+  const r = await callJson(languageSystem(label), languageSetupPrompt({ language: label, lessons, baseTopics }), LanguageSetupSchema);
   const topics: LangTopic[] = [];
   const questions: QuizQuestion[] = [];
   const topicOf: Record<string, string> = {};
@@ -646,7 +642,6 @@ export async function setupLanguageTrack(
 
 export async function generateCheatSheet(settings: AISettings, label: string, topic: LangTopic): Promise<string> {
   const r = await callJson(
-    settings,
     languageSystem(label),
     cheatSheetPrompt({ language: label, topic: topic.title, weak: topic.assessed && topic.mastery < 40 }),
     SheetSchema,
@@ -662,7 +657,6 @@ export async function generateDrills(
   count: number,
 ): Promise<Drill[]> {
   const r = await callJson(
-    settings,
     languageSystem(label),
     drillsPrompt({
       language: label,
@@ -722,7 +716,7 @@ export async function generateLanguageFlashcards(
   topic: LangTopic,
 ): Promise<Flashcard[]> {
   if (!topic.sheet) return [];
-  const r = await callJson(settings, languageSystem(label), languageCardsPrompt({ language: label, topic: topic.title, sheet: topic.sheet }), FlashcardsSchema);
+  const r = await callJson(languageSystem(label), languageCardsPrompt({ language: label, topic: topic.title, sheet: topic.sheet }), FlashcardsSchema);
   return r.cards
     .filter((c) => c.front.trim() && c.back.trim())
     .map((c) => newCard({ front: c.front, back: c.back, code: c.code ?? undefined, source: "lesson", sourceRef: topic.id, lessonTitle: `${label} · ${topic.title}` }));
@@ -745,7 +739,7 @@ export async function evaluateRecall(
   let aiError: string | undefined;
   if (aiOnline) {
     try {
-      const r = await callJson(settings, tutorSystem(subject.mode), recallPrompt({ subject, lesson, text, peeks }), RecallSchema);
+      const r = await callJson(tutorSystem(subject.mode), recallPrompt({ subject, lesson, text, peeks }), RecallSchema);
       return {
         result: {
           score: Math.round(r.score),

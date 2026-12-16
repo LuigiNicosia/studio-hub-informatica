@@ -7,6 +7,11 @@ const nextConfig: NextConfig = {
   // Nasconde il pulsante "N" degli strumenti di sviluppo di Next.js
   // (gli errori di compilazione/esecuzione vengono comunque mostrati)
   devIndicators: false,
+  experimental: {
+    // Con proxy.ts Next tiene in memoria il corpo delle richieste e, oltre questo limite, lo tronca
+    // senza errore (default 10 MB). Deve superare il massimo accettato da /api/extract (requestGuard.ts).
+    proxyClientMaxBodySize: "210mb",
+  },
 };
 
 export default nextConfig;
