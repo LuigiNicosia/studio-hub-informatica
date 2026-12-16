@@ -79,6 +79,8 @@ export const ReviewSchema = z.object({
 });
 export type ReviewResult = z.infer<typeof ReviewSchema>;
 
+export const HintSchema = z.object({ hint: z.string().min(1) });
+
 export const QuizSchema = z.object({
   questions: z
     .array(

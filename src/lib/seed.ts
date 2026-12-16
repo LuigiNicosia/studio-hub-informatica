@@ -129,7 +129,14 @@ Inoltre T(n) ≥ 3n² ⇒ Ω(n²), quindi **Θ(n²)**.
               kind: "coding",
               priority: "high",
               status: "todo",
-              code: { language: "python", code: "", reviews: [] },
+              // Un aiuto già chiesto: mostra l'elenco degli indizi anche con l'AI spenta
+              code: {
+                language: "python",
+                code: "",
+                reviews: [],
+                hintsUsed: 1,
+                hints: ["Se a[mid] è più piccolo di x, in quale metà della lista può ancora trovarsi x, e quale dei due estremi devi spostare?"],
+              },
               content: {
                 generatedAt: T,
                 markdown: `## Idea

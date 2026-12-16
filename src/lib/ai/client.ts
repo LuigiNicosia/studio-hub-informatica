@@ -6,6 +6,7 @@ import type {
   AISettings,
   Block,
   CodeReview,
+  CodingExercise,
   Flashcard,
   MockExam,
   Diagram,
@@ -34,6 +35,7 @@ import {
   digestPrompt,
   diagramVariantPrompt,
   gradePrompt,
+  hintPrompt,
   JSON_RULES,
   lessonPrompt,
   planPrompt,
@@ -51,6 +53,7 @@ import {
   DiagramSchema,
   FlashcardsSchema,
   GradeSchema,
+  HintSchema,
   LessonSchema,
   PlanSchema,
   QuizSchema,
@@ -349,6 +352,54 @@ export async function reviewCode(
     reviewedCode: code,
     createdAt: nowIso(),
   };
+}
+
+// ---------- Indizi a livelli ----------
+
+export type HintLevel = 1 | 2 | 3;
+
+const MAX_HINT_CHARS = 400;
+
+const GENERIC_HINT: Record<HintLevel, string> = {
+  1: "Prova a eseguire a mano il tuo codice sul primo esempio: in quale punto il risultato smette di essere quello che ti aspetti?",
+  2: "Guarda la parte ancora incompleta: quali variabili devono cambiare a ogni passo, e quale condizione deve fermare il procedimento? Controlla anche il caso più piccolo possibile.",
+  3: "Procedi così:\n1. gestisci il caso vuoto o più semplice;\n2. prepara le variabili di partenza;\n3. ripeti il passo principale finché serve, aggiornandole;\n4. restituisci il risultato, anche quando non trovi nulla.",
+};
+
+/** Un indizio è accettabile se non svela codice (e, ai livelli 1-2, se è breve). */
+export function isHintAcceptable(hint: string, level: HintLevel, referenceSolution = ""): boolean {
+  if (level < 3) return !/```|~~~/.test(hint) && hint.length <= MAX_HINT_CHARS;
+  // Livello 3: lo pseudocodice va bene, ma non deve ricopiare la soluzione
+  const norm = (s: string) => s.replace(/#.*$|\/\/.*$/, "").replace(/\s+/g, "");
+  const solution = new Set(referenceSolution.split("\n").map(norm).filter((l) => l.length >= 6));
+  const copied = hint.split("\n").filter((l) => solution.has(norm(l))).length;
+  return copied < 3 && !/```(?!\s*(?:text|txt|pseudo\w*|plaintext)?\s*\n)/i.test(hint.replace(/\n```\s*(?=\n|$)/g, "\n"));
+}
+
+/**
+ * Indizio per chi è bloccato: 1 = domanda, 2 = concetto o riga, 3 = pseudocodice.
+ * Se il modello svela troppo si riprova una volta, poi si usa un indizio generico.
+ */
+export async function getHint(
+  settings: AISettings,
+  exercise: CodingExercise,
+  code: string,
+  level: HintLevel,
+  previousHints: string[],
+): Promise<string> {
+  const ask = async (stricter: boolean) => {
+    const r = await callJson(settings, tutorSystem("knowledge"), hintPrompt({ exercise, code, level, previousHints, stricter }), HintSchema);
+    return r.hint.trim();
+  };
+  const first = await ask(false);
+  if (isHintAcceptable(first, level, exercise.referenceSolution)) return first;
+  try {
+    const second = await ask(true);
+    if (isHintAcceptable(second, level, exercise.referenceSolution)) return second;
+  } catch {
+    /* si ripiega sull'indizio generico */
+  }
+  return GENERIC_HINT[level];
 }
 
 // ---------- Esamino ----------

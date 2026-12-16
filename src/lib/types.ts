@@ -77,6 +77,9 @@ export interface CodeState {
   language: string;
   code: string;
   reviews: CodeReview[];
+  /** "Sono bloccato": quanti aiuti sono stati chiesti (max 3) e il loro testo, dal livello 1 in su */
+  hintsUsed?: number;
+  hints?: string[];
 }
 
 export interface Lesson {

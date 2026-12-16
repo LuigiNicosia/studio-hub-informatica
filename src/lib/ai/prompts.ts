@@ -1,4 +1,4 @@
-import type { Block, Lesson, StudyMode, Subject } from "../types";
+import type { Block, CodingExercise, Lesson, StudyMode, Subject } from "../types";
 
 // Tutti i prompt dell'app in un unico posto. Sono scritti per funzionare
 // anche con modelli locali piccoli: istruzioni esplicite + schema JSON di esempio.
@@ -227,6 +227,43 @@ Schema JSON richiesto:
   "issues": [ { "startLine": 1, "endLine": 3, "severity": "error|warning|info", "title": "titolo breve", "message": "spiegazione", "hint": "indizio per ragionare" } ],
   "solution": null
 }`;
+}
+
+// ---------- Indizi a livelli ("Sono bloccato") ----------
+
+export function hintPrompt(input: {
+  exercise: CodingExercise;
+  code: string;
+  level: 1 | 2 | 3;
+  previousHints: string[];
+  /** Il tentativo precedente non rispettava le regole */
+  stricter: boolean;
+}): string {
+  const { exercise, level } = input;
+  const task = {
+    1: `LIVELLO 1: scrivi UNA SOLA DOMANDA che faccia ragionare lo studente sul punto in cui è bloccato. Niente spiegazioni,
+niente risposta, niente codice. Massimo 300 caratteri.`,
+    2: `LIVELLO 2: indica il CONCETTO da usare o la RIGA del suo codice da guardare, e perché è importante.
+Niente codice, niente soluzione. Massimo 300 caratteri.`,
+    3: `LIVELLO 3: scrivi lo PSEUDOCODICE in italiano della SOLA parte mancante (3-8 righe, una istruzione per riga).
+MAI codice ${exercise.language} eseguibile e MAI la soluzione completa.`,
+  }[level];
+  return `Lo studente è BLOCCATO su un esercizio e non ha ancora consegnato. Aiutalo senza risolverlo al posto suo.
+
+ESERCIZIO:
+${exercise.prompt}
+${exercise.examples ? `Esempi attesi:\n${exercise.examples}` : ""}
+
+CODICE ATTUALE DELLO STUDENTE (${exercise.language}) — i numeri di riga sono a sinistra del simbolo "|":
+${numberLines(input.code) || "(vuoto)"}
+
+${input.previousHints.length ? `INDIZI GIÀ DATI (non ripeterli, fai un passo in più):\n${input.previousHints.map((h, i) => `${i + 1}. ${h}`).join("\n")}\n` : ""}
+${task}
+${input.stricter ? `ATTENZIONE: la risposta precedente era troppo lunga o conteneva codice. ${level === 3 ? "Usa solo frasi in italiano, nessuna riga di codice vero." : "Rispondi in una o due frasi brevi, SENZA alcun codice."}` : ""}
+Parti da ciò che lo studente ha già scritto e rivolgiti a lui con il "tu".
+
+Schema JSON richiesto:
+{ "hint": "string" }`;
 }
 
 // ---------- Esamino ----------
