@@ -138,11 +138,13 @@ Schema JSON richiesto:
 Genera una lezione TEORICA. Il cuore della lezione sono 1-3 DIAGRAMMI che facciano capire i concetti più complessi
 a colpo d'occhio (architetture, flussi, stati, strutture, relazioni), affiancati da una spiegazione sintetica,
 uno schema mentale e, se utile, un esempio svolto o un tipico quesito d'esame.
+Il "markdown" DEVE iniziare con la sezione "## Perché esiste" (3-5 frasi, prima di ogni definizione): quale problema concreto
+risolve il concetto, come si faceva o cosa andava storto senza, da dove nasce l'idea. Solo dopo viene la spiegazione.
 ${MERMAID_RULES}
 
 Schema JSON richiesto:
 {
-  "markdown": "spiegazione in Markdown (titoli ##, liste, tabelle, formule in testo semplice)",
+  "markdown": "## Perché esiste\\n3-5 frasi\\n\\n## ... spiegazione in Markdown (titoli ##, liste, tabelle, formule in testo semplice)",
   "keyPoints": ["punto chiave da ricordare", "..."],
   "diagrams": [ { "title": "string", "mermaid": "flowchart LR\\n  A[\\"...\\"] --> B[\\"...\\"]", "caption": "cosa osservare nel diagramma" } ]
 }`;

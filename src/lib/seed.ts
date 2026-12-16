@@ -57,7 +57,10 @@ export function seedSubjects(): Subject[] {
               status: "todo",
               content: {
                 generatedAt: T,
-                markdown: `## Perché la notazione asintotica
+                markdown: `## Perché esiste
+Misurare un algoritmo in secondi non permette di confrontarlo con un altro: il tempo cambia con il computer, il linguaggio e i dati. Serviva un modo per dire "questo algoritmo è migliore" che valesse ovunque. L'idea, presa dalla matematica di fine Ottocento e portata nell'informatica da Knuth, è guardare solo come cresce il costo quando l'input diventa grande. Così un algoritmo O(n log n) batte uno O(n²) su input abbastanza grandi, qualunque sia la macchina.
+
+## Cosa misura la notazione asintotica
 Misuriamo il **tasso di crescita** del costo T(n) al crescere dell'input, ignorando costanti e termini di ordine inferiore.
 
 ## Definizioni
@@ -290,7 +293,10 @@ print(mid, steps)`,
               status: "todo",
               content: {
                 generatedAt: T,
-                markdown: `## Stack (pila) — LIFO
+                markdown: `## Perché esiste
+Molti problemi non hanno bisogno di accedere a qualsiasi elemento: conta solo in che ordine gli elementi escono. Una funzione che ne chiama un'altra deve riprendere da dove si era interrotta per ultima; una stampante deve servire per primo chi è arrivato per primo. Stack e code fissano questa regola nella struttura stessa. Rinunciando all'accesso libero si ottengono operazioni in tempo costante e si evitano errori di ordine.
+
+## Stack (pila) — LIFO
 L'ultimo elemento inserito è il primo a uscire. Operazioni: \`push\`, \`pop\`, \`top\`, tutte **O(1)**.
 Usi: chiamate di funzione (call stack), valutazione di espressioni, backtracking, DFS.
 
@@ -333,7 +339,10 @@ Usi: scheduling, buffer, BFS.
               status: "todo",
               content: {
                 generatedAt: T,
-                markdown: `## Proprietà BST
+                markdown: `## Perché esiste
+In un array ordinato si cerca in fretta, ma inserire un elemento costringe a spostarne molti. In una lista concatenata inserire è facile, ma per cercare bisogna scorrerla tutta. L'albero binario di ricerca nasce per avere entrambe le cose: conserva l'idea della ricerca binaria, cioè scartare una parte dei dati a ogni confronto, dentro una struttura di nodi collegati che si modifica senza spostare nulla.
+
+## Proprietà BST
 Per ogni nodo v: tutte le chiavi nel sottoalbero **sinistro** sono < v.key, tutte quelle nel **destro** sono > v.key.
 
 ## Operazioni
@@ -448,7 +457,10 @@ print(s.pop(), s.pop())`,
               status: "todo",
               content: {
                 generatedAt: T,
-                markdown: `## Perché i livelli
+                markdown: `## Perché esiste
+Le prime reti collegavano macchine di produttori diversi, con cavi e protocolli incompatibili. Scrivere un programma che conoscesse ogni tipo di collegamento era impossibile. La soluzione fu dividere il problema in livelli, ognuno con un solo compito e un'interfaccia fissa verso gli altri. Per questo un browser funziona allo stesso modo sul Wi-Fi e via cavo, senza saperne nulla.
+
+## Perché i livelli
 Ogni livello offre un **servizio** al livello superiore usando quello inferiore: si può cambiare l'implementazione di un livello senza toccare gli altri.
 
 ## I quattro livelli
@@ -485,7 +497,10 @@ Scendendo, ogni livello aggiunge la propria **intestazione** (header): messaggio
               status: "todo",
               content: {
                 generatedAt: T,
-                markdown: `## Three-way handshake
+                markdown: `## Perché esiste
+La rete IP può perdere, duplicare o riordinare i pacchetti, e non avvisa nessuno. Per trasmettere dati in modo affidabile, i due lati devono prima accordarsi su un punto di partenza comune per numerare i byte. Devono anche essere certi che l'altro sia attivo e che la richiesta non sia un vecchio pacchetto arrivato in ritardo. L'handshake serve a stabilire questo accordo prima di inviare i dati.
+
+## Three-way handshake
 1. Il client invia **SYN** con un numero di sequenza iniziale *x*.
 2. Il server risponde **SYN-ACK**: proprio numero iniziale *y* e ack = *x+1*.
 3. Il client conferma con **ACK** = *y+1*. La connessione è **ESTABLISHED**.
