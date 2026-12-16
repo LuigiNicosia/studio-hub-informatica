@@ -1,6 +1,6 @@
-# Schermate da fare
+# Schermate del README
 
-Il [README](../../README.md) usa questi file. Finché non li aggiungi, su GitHub le immagini risultano mancanti.
+Il [README](../../README.md) usa questi file. Segui queste istruzioni per rifarli quando cambia l'interfaccia.
 
 ## Preparazione
 
@@ -43,4 +43,4 @@ Durata 15-20 secondi, larghezza circa 1000 px, sotto 5 MB.
 3. Passa all'esamino del blocco, scegli una risposta e la sicurezza.
 4. Consegna e fermati sui risultati.
 
-Taglia le attese dell'AI, ma non accelerare il resto: il video deve far capire i tempi reali di utilizzo.
+Taglia le attese dell'AI e tieni ogni passaggio fermo il tempo di leggerlo.

@@ -17,7 +17,7 @@ App web che gira sul tuo PC e trasforma slide, dispense ed esami passati in lezi
 | **Spiegalo tu** | **Calendario verso l'esame** |
 | ![Valutazione di una spiegazione scritta a parole proprie](docs/img/spiegalo-tu.png) | ![Piano giorno per giorno fino all'esame](docs/img/calendario.png) |
 
-![Dalla lezione all'esamino in pochi secondi](docs/img/demo.gif)
+![Correzione di un esercizio e svolgimento di un esamino, con le attese dell'AI tagliate](docs/img/demo.gif)
 
 ## Perché
 
