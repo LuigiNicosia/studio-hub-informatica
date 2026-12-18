@@ -3,7 +3,7 @@ export interface ChatMessage {
   content: string;
 }
 
-export type AIErrorCode = "disabled" | "offline" | "config" | "upstream" | "timeout";
+export type AIErrorCode = "disabled" | "offline" | "config" | "upstream" | "timeout" | "aborted";
 
 export class AIError extends Error {
   constructor(

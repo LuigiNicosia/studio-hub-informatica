@@ -74,40 +74,49 @@ function stop(child: ChildProcessWithoutNullStreams) {
   spawn(system32("taskkill.exe"), ["/pid", String(child.pid), "/t", "/f"], { windowsHide: true, stdio: "ignore" }).on("error", () => child.kill());
 }
 
-function runOnce(file: string, args: string[], stdin: string | null, timeoutMs: number): Promise<RunResult> {
+function runOnce(file: string, args: string[], stdin: string | null, timeoutMs: number, cancel?: AbortSignal): Promise<RunResult> {
   return new Promise((resolve, reject) => {
+    if (cancel?.aborted) return reject(new AIError("aborted", "Richiesta annullata."));
     const child = spawnClaude(file, args);
     let stdout = "";
     let stderr = "";
     let settled = false;
-    const timer = setTimeout(() => {
+    const finish = (done: () => void) => {
       if (settled) return;
       settled = true;
-      stop(child);
-      reject(new AIError("timeout", `Claude Code non ha risposto entro ${Math.round(timeoutMs / 1000)}s`));
-    }, timeoutMs);
+      clearTimeout(timer);
+      cancel?.removeEventListener("abort", onCancel);
+      done();
+    };
+    const abort = (error: AIError) =>
+      finish(() => {
+        stop(child);
+        reject(error);
+      });
+    const onCancel = () => abort(new AIError("aborted", "Richiesta annullata."));
+    const timer = setTimeout(
+      () => abort(new AIError("timeout", `Claude Code non ha risposto entro ${Math.round(timeoutMs / 1000)}s`)),
+      timeoutMs,
+    );
+    cancel?.addEventListener("abort", onCancel);
 
     child.stdout.on("data", (d: Buffer) => (stdout += d.toString("utf8")));
     child.stderr.on("data", (d: Buffer) => (stderr += d.toString("utf8")));
-    child.on("error", (err) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      reject(err);
-    });
-    child.on("close", (code) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      resolve({ stdout, stderr, code });
-    });
+    child.on("error", (err) => finish(() => reject(err)));
+    child.on("close", (code) => finish(() => resolve({ stdout, stderr, code })));
     child.stdin.on("error", () => {});
     if (stdin !== null) child.stdin.end(stdin, "utf8");
     else child.stdin.end();
   });
 }
 
-async function runClaude(s: ServerSettings, args: string[], stdin: string | null, timeoutMs: number): Promise<RunResult> {
+async function runClaude(
+  s: ServerSettings,
+  args: string[],
+  stdin: string | null,
+  timeoutMs: number,
+  cancel?: AbortSignal,
+): Promise<RunResult> {
   const file = resolveExecutable(s.claudeCodePath);
   if (!file) {
     throw new AIError(
@@ -116,7 +125,7 @@ async function runClaude(s: ServerSettings, args: string[], stdin: string | null
     );
   }
   try {
-    return await runOnce(file, args, stdin, timeoutMs);
+    return await runOnce(file, args, stdin, timeoutMs, cancel);
   } catch (err) {
     if (err instanceof AIError) throw err;
     throw new AIError("offline", `Impossibile avviare Claude Code: ${(err as Error).message}`);
@@ -140,7 +149,7 @@ interface CliResult {
   result?: string;
 }
 
-export async function chatClaudeCode(s: ServerSettings, messages: ChatMessage[]): Promise<string> {
+export async function chatClaudeCode(s: ServerSettings, messages: ChatMessage[], cancel?: AbortSignal): Promise<string> {
   const { system, prompt } = toPrompt(messages);
   const sysFile = path.join(os.tmpdir(), `studio-hub-sys-${randomUUID()}.txt`);
   await fs.writeFile(sysFile, system || "Sei un assistente utile.", "utf8");
@@ -158,7 +167,7 @@ export async function chatClaudeCode(s: ServerSettings, messages: ChatMessage[])
     "--strict-mcp-config",
   ];
   try {
-    const { stdout, stderr, code } = await runClaude(s, args, prompt, CALL_TIMEOUT_MS);
+    const { stdout, stderr, code } = await runClaude(s, args, prompt, CALL_TIMEOUT_MS, cancel);
     let parsed: CliResult | null = null;
     try {
       parsed = JSON.parse(stdout.trim()) as CliResult;

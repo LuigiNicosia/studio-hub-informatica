@@ -31,7 +31,7 @@ export async function POST(req: Request) {
   if (!body.success) return NextResponse.json({ error: "messages mancante o non valido", code: "config" }, { status: 400 });
   try {
     const settings = await loadAISettings();
-    const text = await limiterFor(settings.provider).run(() => chat(settings, body.data.messages), req.signal);
+    const text = await limiterFor(settings.provider).run(() => chat(settings, body.data.messages, req.signal), req.signal);
     return NextResponse.json({ text });
   } catch (err) {
     if (err instanceof BusyError) return NextResponse.json({ error: err.message, code: "busy" }, { status: 429 });

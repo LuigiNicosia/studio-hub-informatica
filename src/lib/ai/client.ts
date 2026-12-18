@@ -84,18 +84,21 @@ export class AIRequestError extends Error {
   }
 }
 
-export async function callAI(messages: ChatMessage[]): Promise<string> {
+export async function callAI(messages: ChatMessage[], signal?: AbortSignal): Promise<string> {
   let res: Response;
   try {
     res = await fetch("/api/ai", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ messages }),
+      signal,
     });
   } catch (err) {
+    if (signal?.aborted) throw new AIRequestError("Richiesta annullata.", "aborted");
     throw new AIRequestError(`Server dell'app non raggiungibile: ${(err as Error).message}`, "offline");
   }
   const data = (await res.json().catch(() => ({}))) as { text?: string; error?: string; code?: string };
+  if (signal?.aborted) throw new AIRequestError("Richiesta annullata.", "aborted");
   if (!res.ok) throw new AIRequestError(data.error ?? `Errore HTTP ${res.status}`, data.code ?? "upstream");
   if (!data.text) throw new AIRequestError("Il modello ha restituito una risposta vuota.", "upstream");
   return data.text;
@@ -105,24 +108,31 @@ async function callJson<S extends z.ZodType>(
   system: string,
   user: string,
   schema: S,
+  signal?: AbortSignal,
 ): Promise<z.infer<S>> {
-  const raw = await callAI([
-    { role: "system", content: system },
-    { role: "user", content: user },
-  ]);
+  const raw = await callAI(
+    [
+      { role: "system", content: system },
+      { role: "user", content: user },
+    ],
+    signal,
+  );
   try {
     return schema.parse(extractJson(raw));
   } catch (firstErr) {
-    const repaired = await callAI([
-      {
-        role: "system",
-        content: `Sei un validatore JSON. Correggi l'input in modo che sia JSON valido e rispetti lo schema descritto nella richiesta originale.\n${JSON_RULES}`,
-      },
-      {
-        role: "user",
-        content: `Richiesta originale (estratto):\n${user.slice(-2500)}\n\nRisposta da correggere:\n${raw}\n\nErrore: ${(firstErr as Error).message.slice(0, 600)}`,
-      },
-    ]);
+    const repaired = await callAI(
+      [
+        {
+          role: "system",
+          content: `Sei un validatore JSON. Correggi l'input in modo che sia JSON valido e rispetti lo schema descritto nella richiesta originale.\n${JSON_RULES}`,
+        },
+        {
+          role: "user",
+          content: `Richiesta originale (estratto):\n${user.slice(-2500)}\n\nRisposta da correggere:\n${raw}\n\nErrore: ${(firstErr as Error).message.slice(0, 600)}`,
+        },
+      ],
+      signal,
+    );
     try {
       return schema.parse(extractJson(repaired));
     } catch (err) {
@@ -297,6 +307,7 @@ export async function reviewCode(
   language: string,
   code: string,
   wantSolution: boolean,
+  signal?: AbortSignal,
 ): Promise<CodeReview> {
   const ex = lesson.content?.exercise;
   const r = await callJson(
@@ -310,6 +321,7 @@ export async function reviewCode(
       wantSolution,
     }),
     ReviewSchema,
+    signal,
   );
   const lineCount = code.split("\n").length;
   return {
@@ -350,9 +362,10 @@ export async function getHint(
   code: string,
   level: HintLevel,
   previousHints: string[],
+  signal?: AbortSignal,
 ): Promise<string> {
   const ask = async (stricter: boolean) => {
-    const r = await callJson(tutorSystem("knowledge"), hintPrompt({ exercise, code, level, previousHints, stricter }), HintSchema);
+    const r = await callJson(tutorSystem("knowledge"), hintPrompt({ exercise, code, level, previousHints, stricter }), HintSchema, signal);
     return r.hint.trim();
   };
   const first = await ask(false);
@@ -360,7 +373,9 @@ export async function getHint(
   try {
     const second = await ask(true);
     if (isHintAcceptable(second, level, exercise.referenceSolution)) return second;
-  } catch {}
+  } catch (err) {
+    if (signal?.aborted) throw err;
+  }
   return GENERIC_HINT[level];
 }
 

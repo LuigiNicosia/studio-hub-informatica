@@ -16,6 +16,7 @@ import {
   PanelLeftOpen,
   RotateCcw,
   Send,
+  X,
   XCircle,
 } from "lucide-react";
 import { useStore } from "@/lib/store";
@@ -27,7 +28,7 @@ import BeyondBox from "./BeyondBox";
 import DiagramPanel from "./DiagramPanel";
 import Markdown from "./Markdown";
 import { OfflineNotice } from "./AIStatusIndicator";
-import { Badge, Button, ErrorBox } from "./ui";
+import { Badge, Button, ErrorBox, InlineCode } from "./ui";
 import { SplitHandle, leftPaneStyle, useSplit } from "./Split";
 
 const VERDICT = {
@@ -81,21 +82,48 @@ export default function CodingView({ subject, block, lesson }: { subject: Subjec
   }, []);
 
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingSave = useRef<(() => void) | null>(null);
+  const flushSave = useCallback(() => {
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = null;
+    pendingSave.current?.();
+    pendingSave.current = null;
+  }, []);
   const persistCode = useCallback(
     (nextCode: string, nextLang: string) => {
-      if (saveTimer.current) clearTimeout(saveTimer.current);
-      saveTimer.current = setTimeout(() => {
+      pendingSave.current = () =>
         updateLesson(subject.id, lesson.id, (l) => ({
           ...l,
           code: { ...l.code, language: nextLang, code: nextCode, reviews: l.code?.reviews ?? [] },
         }));
-      }, 600);
+      if (saveTimer.current) clearTimeout(saveTimer.current);
+      saveTimer.current = setTimeout(flushSave, 600);
     },
-    [subject.id, lesson.id, updateLesson],
+    [subject.id, lesson.id, updateLesson, flushSave],
   );
-  useEffect(() => () => {
-    if (saveTimer.current) clearTimeout(saveTimer.current);
+  useEffect(() => flushSave, [flushSave]);
+
+  const request = useRef<AbortController | null>(null);
+  const startRequest = useCallback((kind: "review" | "solution" | "hint") => {
+    const ctrl = new AbortController();
+    request.current = ctrl;
+    setBusy(kind);
+    setError(null);
+    setNotice(null);
+    return ctrl;
   }, []);
+  const endRequest = useCallback((ctrl: AbortController) => {
+    if (request.current !== ctrl) return;
+    request.current = null;
+    setBusy(null);
+  }, []);
+  const cancelRequest = (message: string) => {
+    if (!request.current) return;
+    request.current.abort();
+    request.current = null;
+    setBusy(null);
+    setNotice(message);
+  };
 
   const onCodeChange = (v: string) => {
     setCode(v);
@@ -104,6 +132,7 @@ export default function CodingView({ subject, block, lesson }: { subject: Subjec
   const onLanguageChange = (v: string) => {
     setLanguage(v);
     persistCode(code, v);
+    cancelRequest("Hai cambiato linguaggio: la richiesta in corso è stata annullata. Puoi rifarla quando vuoi.");
   };
 
   const submit = useCallback(
@@ -112,15 +141,13 @@ export default function CodingView({ subject, block, lesson }: { subject: Subjec
         setError("Scrivi del codice prima di inviarlo.");
         return;
       }
-      setBusy(wantSolution ? "solution" : "review");
-      setError(null);
-      setNotice(null);
+      const ctrl = startRequest(wantSolution ? "solution" : "review");
       try {
-        const r = await reviewCode(settings, subject.mode, lesson, language, code, wantSolution);
+        const r = await reviewCode(settings, subject.mode, lesson, language, code, wantSolution, ctrl.signal);
         updateLesson(subject.id, lesson.id, (l) => ({
           ...l,
           status: l.status === "todo" ? "in-progress" : l.status,
-          code: { ...l.code, language, code, reviews: [...(l.code?.reviews ?? []), r].slice(-20) },
+          code: { language, code, ...l.code, reviews: [...(l.code?.reviews ?? []), r].slice(-20) },
         }));
         setActiveIssue(r.issues.length ? 0 : null);
         setHintsOpen({});
@@ -130,28 +157,27 @@ export default function CodingView({ subject, block, lesson }: { subject: Subjec
           setNotice("Ottimo lavoro! La lezione è stata segnata come completata.");
         }
       } catch (err) {
-        setError((err as Error).message);
+        if (!ctrl.signal.aborted) setError((err as Error).message);
       } finally {
-        setBusy(null);
+        endRequest(ctrl);
       }
     },
-    [code, language, settings, subject.id, subject.mode, lesson, updateLesson, setLessonStatus],
+    [code, language, settings, subject.id, subject.mode, lesson, updateLesson, setLessonStatus, startRequest, endRequest],
   );
 
   async function askHint() {
     if (!exercise || hints.length >= 3) return;
-    setBusy("hint");
-    setError(null);
+    const ctrl = startRequest("hint");
     try {
-      const hint = await getHint(settings, { ...exercise, language }, code, (hints.length + 1) as HintLevel, hints);
+      const hint = await getHint(settings, { ...exercise, language }, code, (hints.length + 1) as HintLevel, hints, ctrl.signal);
       updateLesson(subject.id, lesson.id, (l) => {
         const next = [...(l.code?.hints ?? []), hint];
         return { ...l, code: { language, code, reviews: [], ...l.code, hints: next, hintsUsed: next.length } };
       });
     } catch (err) {
-      setError((err as Error).message);
+      if (!ctrl.signal.aborted) setError((err as Error).message);
     } finally {
-      setBusy(null);
+      endRequest(ctrl);
     }
   }
 
@@ -260,6 +286,11 @@ export default function CodingView({ subject, block, lesson }: { subject: Subjec
             </Button>
           )}
           <div className="flex-1" />
+          {busy && (
+            <Button size="sm" variant="ghost" onClick={() => cancelRequest("Richiesta annullata.")} title="Ferma la richiesta all'AI">
+              <X className="h-3.5 w-3.5" /> Annulla
+            </Button>
+          )}
           {exercise && (
             <span
               title={
@@ -317,7 +348,9 @@ export default function CodingView({ subject, block, lesson }: { subject: Subjec
                     <Lightbulb className="mt-0.5 h-4 w-4 shrink-0" />
                     <div className="min-w-0 flex-1">
                       <div className="text-xs text-indigo-300/80">{["Domanda", "Indizio", "Pseudocodice"][i]}</div>
-                      <p className="whitespace-pre-wrap">{h.replace(/^\s*```\w*\s*$/gm, "").trim()}</p>
+                      <p className="whitespace-pre-wrap">
+                        <InlineCode text={h.replace(/^\s*```\w*\s*$/gm, "").trim()} />
+                      </p>
                     </div>
                   </li>
                 ))}
@@ -349,7 +382,9 @@ export default function CodingView({ subject, block, lesson }: { subject: Subjec
                 </span>
                 {stale && <Badge tone="amber">Codice modificato dopo la correzione: righe evidenziate indicative</Badge>}
               </div>
-              <p className="text-sm text-zinc-300">{review.summary}</p>
+              <p className="text-sm text-zinc-300">
+                <InlineCode text={review.summary} />
+              </p>
 
               {review.issues.length > 0 && (
                 <ol className="space-y-2">
@@ -373,12 +408,17 @@ export default function CodingView({ subject, block, lesson }: { subject: Subjec
                             {issue.startLine === issue.endLine ? `riga ${issue.startLine}` : `righe ${issue.startLine}–${issue.endLine}`}
                           </span>
                         </div>
-                        <p className="mt-1 text-zinc-300">{issue.message}</p>
+                        <p className="mt-1 text-zinc-300">
+                          <InlineCode text={issue.message} />
+                        </p>
                         {issue.hint && (
                           <div className="mt-2">
                             {hintsOpen[i] ? (
                               <p className="flex gap-2 rounded-md bg-indigo-950/40 px-2 py-1.5 text-indigo-200">
-                                <Lightbulb className="mt-0.5 h-4 w-4 shrink-0" /> {issue.hint}
+                                <Lightbulb className="mt-0.5 h-4 w-4 shrink-0" />
+                                <span>
+                                  <InlineCode text={issue.hint} />
+                                </span>
                               </p>
                             ) : (
                               <button

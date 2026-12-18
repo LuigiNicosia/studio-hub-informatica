@@ -210,6 +210,8 @@ A sinistra hai lezione e consegna, a destra l'editor. I linguaggi con evidenziaz
 
 Se il codice è giudicato corretto, la lezione si completa da sola. Se non sei d'accordo con il giudizio, usa **Segna comunque come completata**. L'app conserva le ultime 20 correzioni.
 
+Mentre l'AI lavora puoi fermarla con **Annulla**. Se cambi linguaggio, la richiesta in corso si annulla da sola. Un aiuto annullato non conta tra i tre.
+
 ## Sono bloccato
 
 Ogni clic dà un aiuto più esplicito, scritto sul tuo codice:

@@ -31,12 +31,14 @@ async function errorDetail(res: Response): Promise<string> {
   return detail.replace(/\s+/g, " ").trim().slice(0, 100);
 }
 
-async function fetchWithTimeout(url: string, init: RequestInit, ms: number): Promise<Response> {
+async function fetchWithTimeout(url: string, init: RequestInit, ms: number, cancel?: AbortSignal): Promise<Response> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), ms);
   try {
-    return await fetch(url, { ...init, signal: ctrl.signal, redirect: "error" });
+    const signal = cancel ? AbortSignal.any([ctrl.signal, cancel]) : ctrl.signal;
+    return await fetch(url, { ...init, signal, redirect: "error" });
   } catch (err) {
+    if (cancel?.aborted) throw new AIError("aborted", "Richiesta annullata.");
     if ((err as Error).name === "AbortError") {
       throw new AIError("timeout", `Nessuna risposta da ${url} entro ${Math.round(ms / 1000)}s`);
     }
@@ -53,7 +55,7 @@ export async function listLocalModels(s: ServerSettings, timeoutMs = 4000): Prom
   return (data.data ?? []).map((m) => m.id);
 }
 
-async function chatLocal(s: ServerSettings, messages: ChatMessage[]): Promise<string> {
+async function chatLocal(s: ServerSettings, messages: ChatMessage[], cancel?: AbortSignal): Promise<string> {
   let model = s.localModel;
   if (!model) {
     const models = await listLocalModels(s);
@@ -74,6 +76,7 @@ async function chatLocal(s: ServerSettings, messages: ChatMessage[]): Promise<st
       }),
     },
     10 * 60_000,
+    cancel,
   );
   if (!res.ok) {
     throw new AIError("upstream", `Server locale: HTTP ${res.status} ${await errorDetail(res)}`);
@@ -85,7 +88,7 @@ async function chatLocal(s: ServerSettings, messages: ChatMessage[]): Promise<st
   return content.replace(/<think>[\s\S]*?<\/think>/g, "").trim();
 }
 
-async function chatAnthropic(s: ServerSettings, messages: ChatMessage[]): Promise<string> {
+async function chatAnthropic(s: ServerSettings, messages: ChatMessage[], cancel?: AbortSignal): Promise<string> {
   if (!s.anthropicApiKey) {
     throw new AIError("config", "Nessuna API key Anthropic: impostala nelle Impostazioni o in .env.local.");
   }
@@ -111,6 +114,7 @@ async function chatAnthropic(s: ServerSettings, messages: ChatMessage[]): Promis
       }),
     },
     5 * 60_000,
+    cancel,
   );
   if (!res.ok) {
     throw new AIError("upstream", `Anthropic: HTTP ${res.status} ${await errorDetail(res)}`);
@@ -123,17 +127,17 @@ async function chatAnthropic(s: ServerSettings, messages: ChatMessage[]): Promis
     .trim();
 }
 
-export async function chat(settings: ServerSettings, messages: ChatMessage[]): Promise<string> {
+export async function chat(settings: ServerSettings, messages: ChatMessage[], cancel?: AbortSignal): Promise<string> {
   switch (settings.provider) {
     case "off":
       throw new AIError("disabled", "Il motore AI è disattivato nelle impostazioni.");
     case "anthropic":
-      return chatAnthropic(settings, messages);
+      return chatAnthropic(settings, messages, cancel);
     case "claude-code":
-      return chatClaudeCode(settings, messages);
+      return chatClaudeCode(settings, messages, cancel);
     case "local":
     default:
-      return chatLocal(settings, messages);
+      return chatLocal(settings, messages, cancel);
   }
 }
 

@@ -44,6 +44,18 @@ export function Button({
   );
 }
 
+export function InlineCode({ text }: { text: string }) {
+  return text.split(/`([^`\n]+)`/).map((part, i) =>
+    i % 2 ? (
+      <code key={i} className="rounded bg-zinc-800 px-1 py-0.5 font-mono text-[0.9em] text-zinc-100">
+        {part}
+      </code>
+    ) : (
+      part
+    ),
+  );
+}
+
 export function Card({ className, children }: { className?: string; children: ReactNode }) {
   return <div className={clsx("rounded-xl border border-zinc-800 bg-zinc-900/60 p-5", className)}>{children}</div>;
 }

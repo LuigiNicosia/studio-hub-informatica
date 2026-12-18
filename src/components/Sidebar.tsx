@@ -237,7 +237,7 @@ export default function Sidebar() {
 
               {isOpen && (
                 <div className="space-y-2 pb-2 pl-6 pr-1">
-                  <div className="flex gap-1 px-1">
+                  <div className="flex gap-0.5">
                     {[
                       { href: `/subject/${s.id}/calendar`, Icon: CalendarDays, label: "Calendario", badge: 0 },
                       { href: `/subject/${s.id}/exam`, Icon: GraduationCap, label: "Simulazione", badge: 0 },
@@ -248,7 +248,7 @@ export default function Sidebar() {
                         href={href}
                         title={label}
                         className={clsx(
-                          "flex flex-1 items-center justify-center gap-1 rounded-md px-1.5 py-1 text-[11px]",
+                          "relative flex min-w-0 flex-auto items-center justify-center gap-1 rounded-md px-1 py-1 text-[11px]",
                           pathname === href ? "bg-indigo-600/20 text-indigo-200" : "text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100",
                         )}
                       >
@@ -257,7 +257,11 @@ export default function Sidebar() {
                           <LinkPending className="absolute inset-0 bg-zinc-950" />
                         </span>
                         <span className="truncate">{label}</span>
-                        {badge > 0 && <span className="rounded-full bg-indigo-600 px-1.5 text-[10px] text-white">{badge}</span>}
+                        {badge > 0 && (
+                          <span className="absolute -right-1 -top-1.5 rounded-full bg-indigo-600 px-1 text-[9px] font-medium leading-tight text-white">
+                            {badge > 99 ? "99+" : badge}
+                          </span>
+                        )}
                       </Link>
                     ))}
                   </div>
