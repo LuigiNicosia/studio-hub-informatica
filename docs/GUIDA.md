@@ -9,6 +9,7 @@ Come usare ogni parte di Studio Hub. Per installarla parti dal [README](../READM
 - [Usare l'app senza AI](#usare-lapp-senza-ai)
 - [Muoversi nell'app](#muoversi-nellapp)
 - [Creare una materia](#creare-una-materia)
+- [Modificare o eliminare una materia](#modificare-o-eliminare-una-materia)
 - [Lezioni teoriche](#lezioni-teoriche)
 - [Esercitazioni di programmazione](#esercitazioni-di-programmazione)
 - [Sono bloccato](#sono-bloccato)
@@ -176,6 +177,18 @@ Senza AI premi **Crea piano manualmente**:
 `[code]` indica un'esercitazione, `[high]` e `[low]` la priorità.
 
 Prima di premere **Crea materia** puoi rinominare, aggiungere o eliminare lezioni, cambiarne la priorità e il tipo (teoria o pratica). Dopo, dalla pagina della materia, puoi ancora aggiungere lezioni a un blocco.
+
+## Modificare o eliminare una materia
+
+Nella pagina della materia premi **Modifica**. Puoi cambiare:
+
+- nome, descrizione, data dell'esame (o toglierla) e modalità;
+- i materiali: aggiungerne di nuovi, cambiarne il tipo o rimuoverli. Servono all'AI per le prossime lezioni, il piano già creato non cambia;
+- il piano: rinominare, spostare o eliminare blocchi e lezioni, aggiungerne di nuovi, cambiare la priorità. Il tipo (teoria o pratica) si cambia solo finché la lezione non è stata generata.
+
+Niente viene salvato finché non premi **Salva modifiche**; **Annulla** torna indietro senza toccare nulla. Se elimini una lezione che ha già contenuto, l'app chiede conferma. Se cambi data, piano o modalità, il calendario della giornata viene ricalcolato.
+
+Per cancellare la materia usa **Elimina** nella sua pagina, oppure **Elimina materia** in fondo alla pagina Modifica. Le materie demo eliminate si recuperano dalle Impostazioni.
 
 ## Lezioni teoriche
 
@@ -352,6 +365,8 @@ Cambi una lezione dalla sua pagina con **Segna come extra** o **Riporta nel prog
 ### Lezioni teoriche: pomodoro
 
 Lo avvii dal pulsante in basso a destra. Di base sono 25 minuti di lavoro e 5 di pausa, con una pausa di 15 ogni 4 pomodori. Cambi i valori nelle Impostazioni.
+
+Puoi mettere in pausa il pomodoro sia dal pannello aperto sia dal pulsante piccolo in basso a destra: il tempo resta fermo finché non premi di nuovo play.
 
 ### Lezioni pratiche: pausa calcolata
 

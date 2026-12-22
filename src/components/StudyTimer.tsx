@@ -275,13 +275,19 @@ export default function StudyTimer() {
 
   if (minimized) {
     return (
-      <button
-        onClick={() => setMinimized(false)}
-        className="fixed bottom-4 right-4 z-40 flex items-center gap-2 rounded-full border border-zinc-700 bg-zinc-900/95 px-3 py-1.5 font-mono text-sm shadow-lg"
-      >
-        {isPomodoro ? <Timer className="h-4 w-4 text-rose-400" /> : <Code2 className="h-4 w-4 text-emerald-400" />}
-        {fmt(shown)}
-      </button>
+      <div className="fixed bottom-4 right-4 z-40 flex items-center rounded-full border border-zinc-700 bg-zinc-900/95 shadow-lg">
+        <button onClick={() => setMinimized(false)} title="Espandi" className="flex items-center gap-2 py-1.5 pl-3 pr-2 font-mono text-sm">
+          {isPomodoro ? <Timer className="h-4 w-4 text-rose-400" /> : <Code2 className="h-4 w-4 text-emerald-400" />}
+          <span className={clsx(timer.pausedAt && "text-zinc-500")}>{fmt(shown)}</span>
+        </button>
+        <button
+          onClick={() => (timer.pausedAt ? timer.resumeWork() : timer.pauseWork())}
+          title={timer.pausedAt ? "Riprendi" : "Metti in pausa"}
+          className="mr-1 rounded-full p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
+        >
+          {timer.pausedAt ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
+        </button>
+      </div>
     );
   }
 
@@ -304,6 +310,7 @@ export default function StudyTimer() {
         </button>
       </div>
       {timer.lessonTitle && <div className="mt-1 truncate text-xs text-zinc-500">{timer.lessonTitle}</div>}
+      {timer.pausedAt && <div className="mt-1 text-xs font-medium text-amber-300">In pausa: il tempo è fermo</div>}
       <div className={clsx("mt-2 font-mono text-4xl font-bold tabular-nums", timer.pausedAt ? "text-zinc-500" : "text-zinc-100")}>
         {fmt(shown)}
       </div>

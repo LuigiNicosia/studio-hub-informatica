@@ -15,6 +15,7 @@ import {
   FileText,
   GraduationCap,
   Layers,
+  Pencil,
   Play,
   Plus,
   Target,
@@ -109,17 +110,24 @@ export default function SubjectPage() {
           <h1 className="mt-2 text-2xl font-semibold">{subject.name}</h1>
           {subject.description && <p className="mt-1 text-zinc-400">{subject.description}</p>}
         </div>
-        <Button
-          variant="ghost"
-          onClick={() => {
-            if (confirm(`Eliminare definitivamente "${subject.name}" e tutto il suo storico?`)) {
-              deleteSubject(subject.id);
-              router.push("/");
-            }
-          }}
-        >
-          <Trash2 className="h-4 w-4" /> Elimina
-        </Button>
+        <div className="flex gap-2">
+          <Link href={`/subject/${subject.id}/edit`}>
+            <Button variant="secondary">
+              <Pencil className="h-4 w-4" /> Modifica
+            </Button>
+          </Link>
+          <Button
+            variant="ghost"
+            onClick={() => {
+              if (confirm(`Eliminare definitivamente "${subject.name}" e tutto il suo storico?`)) {
+                deleteSubject(subject.id);
+                router.push("/");
+              }
+            }}
+          >
+            <Trash2 className="h-4 w-4" /> Elimina
+          </Button>
+        </div>
       </div>
 
       <Card className="space-y-3">

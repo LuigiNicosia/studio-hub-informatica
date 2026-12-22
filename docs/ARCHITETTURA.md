@@ -157,6 +157,7 @@ src/
     summary/                          Riassunto a parole mie
     settings/                         Impostazioni
     subject/[id]/                     pagina della materia
+      edit/                           modifica ed eliminazione della materia
       lesson/[lessonId]/              lezione teorica o esercitazione
       quiz/[blockId]/                 esamino
       exam/                           simulazione d'esame
