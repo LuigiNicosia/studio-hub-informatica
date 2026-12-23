@@ -18,6 +18,17 @@ teoremi/proprietà, procedure tipiche e il tipo di domande/esercizi che il docen
 esempi concreti e collegamenti tra concetti. Profondità adeguata ma senza dispersioni.`,
 };
 
+const ESSENTIAL_GRADING = `COME GIUDICARE: fai come un professore all'orale, a cui interessa capire se lo studente ha capito, non se ricorda ogni dettaglio.
+- Distingui ciò che è ESSENZIALE (l'idea centrale, il perché, i dati e le condizioni senza cui il concetto non sta in piedi)
+  da ciò che è TRALASCIABILE (dettagli secondari, eccezioni rare, nomi, date, numeri o formule che si ricavano o si consultano, sfumature formali).
+- Se l'essenziale c'è ed è giusto, la risposta è buona anche se mancano i dettagli: non togliere punti per le omissioni tralasciabili
+  e non presentarle come lacune.
+- Togli punti solo se manca un concetto essenziale o se c'è un errore vero, che mostra che il concetto non è stato capito.
+- Linguaggio informale, imprecisioni di forma o un ordine diverso vanno bene se il senso è corretto.`;
+
+const ESSENTIAL_QUESTIONS = `- chiedi ciò che serve davvero per capire e usare l'argomento: niente trabocchetti, niente domande su dettagli marginali,
+  eccezioni rare o numeri da imparare a memoria;`;
+
 export function tutorSystem(mode: StudyMode): string {
   return `Sei un tutor universitario esperto di Informatica e un ingegnere software senior.
 ${MODE_STYLE[mode]}
@@ -270,7 +281,7 @@ ${content?.keyPoints.length ? `\nPunti chiave:\n- ${content.keyPoints.join("\n- 
 ${content?.exercise ? `\nEsercizio: ${content.exercise.prompt}` : ""}
 
 Regole per flashcard efficaci:
-- 6-12 schede, UN solo concetto per scheda (principio dell'informazione minima);
+- 6-12 schede, UN solo concetto per scheda (principio dell'informazione minima), solo su concetti che contano davvero;
 - il fronte è una domanda precisa che richiede di RICORDARE (non riconoscere): definizioni, proprietà, complessità,
   differenze tra concetti, passi di un algoritmo, "cosa succede se…", output di piccoli snippet;
 - il retro è breve (1-3 frasi) ma completo e corretto;
@@ -321,7 +332,9 @@ ${input.context || "(nessuno)"}
 Regole:
 - mescola esercizi/problemi da svolgere ("open"), domande teoriche ("open" o "short"), ${subject.blocks.some((b) => b.lessons.some((l) => l.kind === "coding")) ? `analisi di codice ("code-output" con lo snippet in "code"), ` : ""}e qualche "multiple" (4 opzioni) se il docente le usa;
 - "points" da 1 a 5 in proporzione a difficoltà e tempo richiesto; il tempo totale deve essere adeguato a ${input.durationMin} minuti;
-- "expected" è la soluzione completa che il docente si aspetta (con i passaggi per gli esercizi), "explanation" i criteri di correzione;
+- "expected" è la soluzione completa che il docente si aspetta (con i passaggi per gli esercizi), "explanation" i criteri di correzione:
+  cosa è essenziale per il punteggio pieno e cosa è solo un di più;
+${ESSENTIAL_QUESTIONS}
 ${SKILL_RULES}
 
 Schema JSON richiesto:
@@ -350,7 +363,8 @@ Crea 6-8 domande miste:
 - "short": risposta breve (una definizione, un valore, un termine);
 - "open": risposta aperta/ragionata o caso teorico;
 ${hasCoding ? `- "code-output": metti uno snippet in "code" e chiedi l'output esatto o il comportamento; "expected" è l'output esatto.` : `- "code-output" solo se pertinente.`}
-Per ogni domanda: "expected" = risposta di riferimento completa, "explanation" = perché è quella giusta, "points" 1-3.
+Per ogni domanda: "expected" = risposta di riferimento completa, "explanation" = perché è quella giusta e qual è il punto essenziale, "points" 1-3.
+${ESSENTIAL_QUESTIONS}
 ${SKILL_RULES}
 ${
   previous.length
@@ -366,12 +380,15 @@ Schema JSON richiesto:
 }
 
 export function gradePrompt(
-  items: { id: string; type: string; prompt: string; code?: string; expected: string; answer: string }[],
+  items: { id: string; type: string; prompt: string; code?: string; expected: string; criteria?: string; answer: string }[],
   mode: StudyMode,
 ): string {
-  return `Correggi le risposte dello studente a un esamino di ${mode === "exam" ? "preparazione all'esame universitario (sii rigoroso come un docente)" : "verifica della comprensione"}.
-Per ogni domanda assegna "score" da 0 a 1 (punteggio parziale consentito) confrontando con la risposta di riferimento:
-valuta il contenuto concettuale, non la forma. In "feedback" spiega cosa è giusto, cosa manca o è sbagliato e come migliorare.
+  return `Correggi le risposte dello studente a un esamino di ${mode === "exam" ? "preparazione all'esame universitario" : "verifica della comprensione"}.
+Per ogni domanda assegna "score" da 0 a 1 (punteggio parziale consentito). La risposta di riferimento è volutamente completa:
+non serve che lo studente la riproduca tutta. Dai 1 se ha colto l'essenziale in modo corretto, anche senza i dettagli secondari.
+${ESSENTIAL_GRADING}
+In "feedback" (2-3 frasi, con il "tu") dì cosa ha capito e, se c'è, il punto essenziale che manca o è sbagliato e come sistemarlo.
+Non elencare i dettagli tralasciabili che non ha scritto.
 
 DOMANDE E RISPOSTE:
 ${items
@@ -379,7 +396,7 @@ ${items
     (it) => `### id: ${it.id} (${it.type})
 Domanda: ${it.prompt}
 ${it.code ? `Codice:\n${it.code}\n` : ""}Riferimento: ${it.expected}
-Risposta studente: ${it.answer.trim() || "(nessuna risposta)"}`,
+${it.criteria ? `Criteri: ${it.criteria}\n` : ""}Risposta studente: ${it.answer.trim() || "(nessuna risposta)"}`,
   )
   .join("\n\n")}
 
@@ -489,16 +506,18 @@ ${input.text}
 """
 
 Come valutare:
-- individua 4-8 CONCETTI fondamentali della lezione e per ognuno dì se lo studente lo ha spiegato correttamente ("ok"),
-  in modo incompleto o vago ("partial"), non lo ha trattato ("missing") o lo ha spiegato in modo SBAGLIATO ("wrong");
-  nel "comment" spiega in 1-2 frasi cosa manca o cosa non va, rivolgendoti allo studente con il "tu";
-- "misconceptions": ogni affermazione errata, citata ALLA LETTERA dal suo testo in "quote", con la correzione precisa;
-  non inventare errori: se non ce ne sono, lista vuota;
+${ESSENTIAL_GRADING}
+- individua i 3-6 concetti ESSENZIALI della lezione, quelli che un professore pretende, e per ognuno dì se lo studente lo ha spiegato
+  correttamente ("ok"), in modo incompleto o vago ("partial"), non lo ha trattato ("missing") o lo ha spiegato in modo SBAGLIATO ("wrong");
+  i dettagli tralasciabili non vanno in questa lista; nel "comment" spiega in 1-2 frasi cosa manca o cosa non va, con il "tu";
+- "misconceptions": solo gli errori veri di concetto, citati ALLA LETTERA dal suo testo in "quote", con la correzione;
+  non contare imprecisioni di forma o semplificazioni accettabili e non inventare errori: se non ce ne sono, lista vuota;
 - premia parole sue, esempi propri e collegamenti tra concetti; non penalizzare stile, sintassi italiana o ordine diverso;
-- ${input.subject.mode === "exam" ? "MODALITÀ ESAME: sii rigoroso su definizioni, condizioni e casi limite come farebbe il docente." : "MODALITÀ CONOSCENZA: conta soprattutto la comprensione del perché e dei collegamenti."}
-- "score" 0-100: 90+ = logica completa e corretta; 70-89 = capito con qualche lacuna; 50-69 = capito a metà; <50 = lacune gravi o errori;
+- ${input.subject.mode === "exam" ? "MODALITÀ ESAME: pretendi le definizioni e le condizioni che il docente considera fondamentali; casi limite e dettagli contano solo se sono il cuore dell'argomento." : "MODALITÀ CONOSCENZA: conta soprattutto la comprensione del perché e dei collegamenti."}
+- "score" 0-100: 90+ = ha capito tutto l'essenziale, anche se tralascia dettagli; 70-89 = essenziale capito, con un punto importante debole;
+  50-69 = capito a metà, manca o è sbagliato un concetto essenziale; <50 = non ha capito l'idea centrale;
 - "strengths": 1-3 cose fatte bene, concrete;
-- "followUp": UNA domanda di verifica sul punto più debole, che si risponda in 2-4 frasi ragionando (non a memoria),
+- "followUp": UNA domanda di verifica sul concetto essenziale più debole, che si risponda in 2-4 frasi ragionando (non a memoria),
   con "expected" = la risposta di riferimento.
 
 Schema JSON richiesto:

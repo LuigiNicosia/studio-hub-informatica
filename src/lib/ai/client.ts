@@ -528,7 +528,15 @@ export async function gradeQuiz(
       const r = await callJson(
         tutorSystem(mode),
         gradePrompt(
-          needsAI.map((q) => ({ id: q.id, type: q.type, prompt: q.prompt, code: q.code, expected: q.expected, answer: answers[q.id] ?? "" })),
+          needsAI.map((q) => ({
+            id: q.id,
+            type: q.type,
+            prompt: q.prompt,
+            code: q.code,
+            expected: q.expected,
+            criteria: q.explanation,
+            answer: answers[q.id] ?? "",
+          })),
           mode,
         ),
         GradeSchema,

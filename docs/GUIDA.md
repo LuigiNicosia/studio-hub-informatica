@@ -243,7 +243,7 @@ I prompt vietano la soluzione e l'app controlla la risposta: se svela troppo rip
 2. Se ti blocchi premi **Sbircia gli appunti**. L'app conta quante volte e per quanto tempo lo fai, così vedi se diventi autonomo.
 3. Premi **Valuta la mia spiegazione**. Senza AI trovi **Stima offline**, che controlla solo i punti chiave.
 
-L'AI valuta la logica, non la forma. Ricevi:
+L'AI valuta la logica, non la forma, come un professore all'orale: guarda se hai capito i concetti essenziali e non ti toglie punti per i dettagli tralasciabili. Ricevi:
 
 - i concetti divisi in **Capito**, **In parte**, **Manca** e **Sbagliato**;
 - le frasi sbagliate citate, con la correzione;
@@ -274,7 +274,7 @@ Ogni blocco finisce con un esamino. All'AI vengono chieste da 6 a 8 domande: sce
 | Output di codice | Automatica se coincide; altrimenti AI o stima offline |
 | Risposta breve o aperta | AI; senza AI, stima per parole chiave segnalata come tale |
 
-Nei risultati ogni errore ha il link alla lezione da ripassare e diventa una flashcard. **Nuove domande** genera un esamino diverso, evitando le domande precedenti. Lo storico dei tentativi resta nella pagina.
+Le risposte aperte si correggono allo stesso modo: basta l'essenziale giusto, non serve riscrivere tutta la risposta di riferimento. Nei risultati ogni errore ha il link alla lezione da ripassare e diventa una flashcard. **Nuove domande** genera un esamino diverso, evitando le domande precedenti. Lo storico dei tentativi resta nella pagina.
 
 ## Simulazione d'esame
 
